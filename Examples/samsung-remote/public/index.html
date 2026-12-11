@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>三星电视遥控</title>
+<style>
+  /* 照 iPhone 上 Apple TV 遥控的思路：一大块触控区（滑动移动、轻点确认、按住看更多选项）+ 少量按钮。只做深色 */
+  :root {
+    color-scheme: dark;
+    --bg: #000;
+    --surface: #1c1c1e; --surface-2: #2c2c2e; --btn: #1c1c1e; --btn-hi: #3a3a3c;
+    --text: #fff; --text-2: rgba(235, 235, 245, .6); --text-3: rgba(235, 235, 245, .3);
+    --ok: #30d158; --bad: #ff453a; --warn: #ffd60a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { background: var(--bg); touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text); font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  button, .dpad, .top, .apps, .stage { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  svg.f { fill: currentColor; stroke: none; }
+
+  .app {
+    max-width: 440px; margin: 0 auto; height: 100dvh; display: flex; flex-direction: column; gap: 16px;
+    padding: calc(env(safe-area-inset-top) + 6px) max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 18px) max(16px, env(safe-area-inset-left));
+  }
+
+  /* 顶部：中间是设备名（点开设置），右边电源 */
+  .top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; min-height: 44px; }
+  .device { justify-self: center; max-width: 100%; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 18px; }
+  .device:active { background: var(--surface); }
+  .device .name { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .device svg.i { width: 16px; height: 16px; color: var(--text-2); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+  .dot.wait { background: var(--warn); animation: blink 1.2s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); }
+  .icon:active { background: var(--surface); }
+  .icon.power { grid-column: 3; color: var(--bad); }
+  .state { text-align: center; font-size: 12.5px; color: var(--text-2); margin-top: -12px; min-height: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* 快捷应用 */
+  .apps { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * max(16px, env(safe-area-inset-left))); padding: 0 max(16px, env(safe-area-inset-left)); scrollbar-width: none; flex: none; }
+  .apps::-webkit-scrollbar { display: none; }
+  .apps > :first-child { margin-left: auto; } .apps > :last-child { margin-right: auto; }
+  .tile { flex: none; height: 40px; padding: 0 16px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; white-space: nowrap; background: var(--surface); color: var(--text); }
+  .tile:active { background: var(--btn-hi); }
+
+  /* 中间一组：方向盘 + 按钮，整体放在剩余空间正中，宽度统一 */
+  .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 26px; }
+  .stage > * { width: min(100%, 350px); }
+
+  /* 方向盘：扁平圆盘，点四个方向或中间 OK；按下的那一块亮起来 */
+  .dpad { position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--surface); touch-action: none; overflow: hidden; }
+  .dpad::before { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0; transition: opacity .18s; pointer-events: none;
+    background: conic-gradient(from var(--from, 0deg), rgba(255, 255, 255, .12) 0 90deg, transparent 90deg); }
+  .dpad[data-zone=up]::before { --from: -45deg; opacity: 1; transition: none; }
+  .dpad[data-zone=right]::before { --from: 45deg; opacity: 1; transition: none; }
+  .dpad[data-zone=down]::before { --from: 135deg; opacity: 1; transition: none; }
+  .dpad[data-zone=left]::before { --from: 225deg; opacity: 1; transition: none; }
+  .dpad .arrow { position: absolute; color: var(--text-2); pointer-events: none; }
+  .dpad .arrow svg.i { width: 28px; height: 28px; }
+  .dpad .up { top: 11%; left: 50%; translate: -50% 0; } .dpad .down { bottom: 11%; left: 50%; translate: -50% 0; }
+  .dpad .left { left: 11%; top: 50%; translate: 0 -50%; } .dpad .right { right: 11%; top: 50%; translate: 0 -50%; }
+  .dpad[data-zone=up] .up, .dpad[data-zone=down] .down, .dpad[data-zone=left] .left, .dpad[data-zone=right] .right { color: var(--text); }
+  .dpad .ok { position: absolute; inset: 31%; border-radius: 50%; background: var(--surface-2); display: grid; place-items: center;
+    font-size: 18px; font-weight: 600; color: var(--text); pointer-events: none; transition: background .12s, transform .12s; }
+  .dpad[data-zone=ok] .ok { background: var(--btn-hi); transform: scale(.96); }
+
+  /* 按钮组：一排四个圆钮，下面一排两根横条 */
+  .keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .keys svg.i { width: 28px; height: 28px; }
+  .round { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: var(--btn); color: var(--text); transition: background .1s, transform .1s; }
+  .round:active, .round.pressed { background: var(--btn-hi); transform: scale(.94); }
+  .bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: -12px; }
+  .bar { height: 66px; border-radius: 33px; background: var(--btn); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; overflow: hidden; }
+  .bar button { height: 100%; display: grid; place-items: center; transition: background .1s; }
+  .bar button:active, .bar button.pressed { background: var(--btn-hi); }
+  .bar span { font-size: 14px; color: var(--text-2); }
+  .bar svg.i { width: 26px; height: 26px; }
+
+  /* 底部面板（更多、设置） */
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 10; animation: fade .2s; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--surface); border-radius: 22px 22px 0 0;
+    padding: 10px max(16px, env(safe-area-inset-left)) calc(env(safe-area-inset-bottom) + 20px); display: grid; gap: 14px;
+    animation: up .26s cubic-bezier(.2, .8, .2, 1); max-height: 86dvh; overflow-y: auto; }
+  .sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--text-3); margin: 0 auto 4px; }
+  .sheet h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .sheet p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+  @keyframes up { from { transform: translateY(100%); } }
+  @keyframes fade { from { opacity: 0; } }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .grid button { height: 66px; border-radius: 16px; background: var(--surface-2); display: grid; place-items: center; align-content: center; gap: 4px; font-size: 12px; color: var(--text-2); }
+  .grid button svg.i { color: var(--text); width: 22px; height: 22px; }
+  .grid button:active, .grid button.pressed { background: var(--btn-hi); }
+
+  /* 文字输入（电视弹出键盘时） */
+  .ime { border-radius: 18px; background: var(--surface); padding: 12px; display: grid; gap: 10px; flex: none; }
+  .ime h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  input[type=text] { width: 100%; font: inherit; font-size: 16px; color: var(--text); background: var(--surface-2); border: 1px solid transparent; border-radius: 12px; padding: 11px 13px; outline: none; }
+  input[type=text]:focus { border-color: #0a84ff; }
+  .btn { min-height: 44px; border-radius: 12px; padding: 0 18px; font-weight: 600; background: #0a84ff; color: #fff; }
+  .btn:active { opacity: .85; }
+  .inline { display: flex; gap: 8px; } .inline input { flex: 1; min-width: 0; }
+  .hdmi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .hdmi button { min-height: 42px; border-radius: 12px; background: var(--surface-2); font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .hdmi button.on { background: #0a84ff; color: #fff; }
+  .picks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .picks button { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--surface-2); color: var(--text-3); font-size: 13.5px; font-weight: 600; }
+  .picks button.on { background: #fff; color: #000; }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <button class="icon" id="open-more" aria-label="更多按键"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="16" cy="12" r=".6"/></svg></button>
+    <button class="device" id="open-settings" style="grid-column: 2">
+      <i class="dot" id="dot"></i><span class="name" id="tv-name">三星电视</span>
+      <svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <button class="icon power" data-key="KEY_POWER" aria-label="电源">
+      <svg class="i" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+    </button>
+  </div>
+  <div class="state" id="state">未连接</div>
+
+  <div class="ime" id="ime" hidden>
+    <h2>电视在等你输入文字</h2>
+    <div class="inline">
+      <input type="text" id="text" placeholder="输入后点发送" autocomplete="off">
+      <button class="btn" id="send-text">发送</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="dpad" id="pad" aria-label="方向键">
+      <i class="arrow up"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></i>
+      <i class="arrow right"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></i>
+      <i class="arrow down"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></i>
+      <i class="arrow left"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></i>
+      <i class="ok">OK</i>
+    </div>
+
+    <div class="keys">
+      <button class="round" id="back" aria-label="返回（按住回主页）"><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button class="round" data-key="KEY_HOME" aria-label="主页"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+      <button class="round" data-key="KEY_PLAY_BACK" aria-label="播放/暂停"><svg class="i f" viewBox="0 0 24 24"><path d="M4 5.5v13l9-6.5z"/><rect x="15" y="6" width="2.4" height="12" rx="1"/><rect x="19.2" y="6" width="2.4" height="12" rx="1"/></svg></button>
+      <button class="round" data-key="KEY_MUTE" aria-label="静音"><svg class="i" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg></button>
+    </div>
+
+    <div class="bars">
+      <div class="bar">
+        <button data-key="KEY_VOLDOWN" data-repeat aria-label="音量减"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <span>音量</span>
+        <button data-key="KEY_VOLUP" data-repeat aria-label="音量加"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <div class="bar">
+        <button data-key="KEY_CHDOWN" data-repeat aria-label="频道减"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+        <span>频道</span>
+        <button data-key="KEY_CHUP" data-repeat aria-label="频道加"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="apps" id="apps"></div>
+</div>
+
+<div id="more" hidden>
+  <div class="scrim" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="grid">
+      <button data-key="KEY_SOURCE"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>信号源</button>
+      <button data-key="KEY_MENU"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>菜单</button>
+      <button data-key="KEY_REWIND" data-repeat><svg class="i" viewBox="0 0 24 24"><path d="M11 18l-8-6 8-6zM21 18l-8-6 8-6z"/></svg>快退</button>
+      <button data-key="KEY_FF" data-repeat><svg class="i" viewBox="0 0 24 24"><path d="M13 18l8-6-8-6zM3 18l8-6-8-6z"/></svg>快进</button>
+      <button data-key="KEY_INFO"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>信息</button>
+      <button data-key="KEY_GUIDE"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg>节目单</button>
+      <button data-key="KEY_EXIT"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>退出</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings" hidden>
+  <div class="scrim" data-close></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2>连接电视</h2>
+    <p>手机和电视在同一个 Wi-Fi。第一次连接时电视上会弹窗，用原装遥控器选“允许”。</p>
+    <div class="inline">
+      <input type="text" id="ip" placeholder="电视的 IP，如 192.168.1.130" inputmode="decimal" autocomplete="off">
+      <button class="btn" id="connect">连接</button>
+    </div>
+    <p id="hint"></p>
+    <h2>Fire TV 插在哪个 HDMI 口</h2>
+    <div class="hdmi" id="hdmi">
+      <button data-hdmi="1">HDMI 1</button><button data-hdmi="2">HDMI 2</button>
+      <button data-hdmi="3">HDMI 3</button><button data-hdmi="4">HDMI 4</button>
+    </div>
+    <p>点“Fire TV”时电视切到这个口，并通过 HDMI 联动（Anynet+）唤醒 Fire TV。电视的 设置 → 常规 → 外部设备管理器 里要打开 Anynet+。</p>
+    <h2>顶部显示的应用</h2>
+    <div class="picks" id="picks"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+// 连接名字是 base64，里面的 + / = 要转义，不然电视解析不出来、也不弹授权框
+const NAME = encodeURIComponent(btoa(unescape(encodeURIComponent('Aether 遥控'))));
+
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const haptic = (style = 'light') => window.aether?.ui.haptic({ style }).catch(() => {});
+
+let ws = null;
+let ready = false;
+let retry = 0;
+
+function setState(text, kind) {
+  $('state').textContent = text;
+  $('dot').className = 'dot ' + (kind || '');
+}
+
+// ---- 连接 ----
+// 新款电视（2018 年后）只认 8002 端口的加密连接，第一次会在电视上弹窗；同意后电视给一个令牌，以后带上就不再问
+function connect() {
+  const ip = store.get('ip');
+  if (!ip) { $('settings').hidden = false; setState('先填电视的 IP'); return; }
+  ws?.close();
+  ready = false;
+  const token = store.get('token:' + ip);
+  const url = `wss://${ip}:8002/api/v2/channels/samsung.remote.control?name=${NAME}` + (token ? `&token=${token}` : '');
+  setState(token ? '连接中…' : '连接中…第一次要在电视上点“允许”', 'wait');
+  const socket = new WebSocket(url);
+  ws = socket;
+  const timer = setTimeout(() => { if (!ready && ws === socket) setState('电视没有回应：看看电视上有没有弹窗', 'wait'); }, 6000);
+  socket.onmessage = (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.event === 'ms.channel.connect') {
+      clearTimeout(timer);
+      ready = true;
+      retry = 0;
+      if (msg.data?.token) store.set('token:' + ip, msg.data.token);
+      setState('已连接', 'ok');
+      $('settings').hidden = true;
+      loadApps();
+    } else if (msg.event === 'ms.channel.unauthorized') {
+      store.set('token:' + ip, null);
+      setState('电视拒绝了连接：在电视的 设置 → 常规 → 外部设备管理器 → 设备连接管理器 里允许', 'bad');
+    } else if (msg.event === 'ms.remote.imeStart') {
+      $('ime').hidden = false;
+      $('text').focus();
+    } else if (msg.event === 'ms.remote.imeEnd') {
+      $('ime').hidden = true;
+    }
+  };
+  socket.onclose = () => {
+    clearTimeout(timer);
+    if (ws !== socket) return;
+    ready = false;
+    setState('已断开，点任意键重连', 'bad');
+  };
+  socket.onerror = () => {
+    if (ws !== socket) return;
+    setState('连不上电视：确认电视开着、IP 对、手机和电视在同一个 Wi-Fi', 'bad');
+  };
+}
+
+function send(obj) {
+  if (!ready) { connect(); return false; }
+  ws.send(JSON.stringify(obj));
+  return true;
+}
+
+function key(code, cmd = 'Click') {
+  return send({ method: 'ms.remote.control', params: { Cmd: cmd, DataOfCmd: code, Option: 'false', TypeOfRemote: 'SendRemoteKey' } });
+}
+
+// ---- 按键：点一下发一次；方向、音量、频道按住连发 ----
+for (const el of document.querySelectorAll('[data-key]')) {
+  let timer = null;
+  const stop = () => { clearTimeout(timer); clearInterval(timer); timer = null; el.classList.remove('pressed'); };
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    el.classList.add('pressed');
+    haptic(el.dataset.key === 'KEY_POWER' ? 'medium' : 'light');
+    key(el.dataset.key);
+    if (el.dataset.repeat !== undefined) {
+      timer = setTimeout(() => { timer = setInterval(() => key(el.dataset.key), 120); }, 400);
+    }
+  });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, stop);
+  // 长按不要弹系统菜单
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// ---- 方向盘：按下的位置决定方向（中间是 OK），按住方向连发 ----
+const pad = $('pad');
+const ZONE_KEY = { up: 'KEY_UP', down: 'KEY_DOWN', left: 'KEY_LEFT', right: 'KEY_RIGHT', ok: 'KEY_ENTER' };
+let padTimer = null;
+
+function zoneAt(x, y) {
+  const r = pad.getBoundingClientRect();
+  const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+  if (Math.hypot(dx, dy) < r.width * 0.19) return 'ok';
+  return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+}
+pad.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  const zone = zoneAt(e.clientX, e.clientY);
+  pad.dataset.zone = zone;
+  key(ZONE_KEY[zone]);
+  haptic();
+  if (zone !== 'ok') padTimer = setTimeout(() => { padTimer = setInterval(() => key(ZONE_KEY[zone]), 120); }, 400);
+});
+const padUp = () => { clearTimeout(padTimer); clearInterval(padTimer); padTimer = null; delete pad.dataset.zone; };
+for (const t of ['pointerup', 'pointercancel', 'pointerleave']) pad.addEventListener(t, padUp);
+pad.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// ---- 返回：轻点返回，按住回主页（和 Apple TV 遥控一样） ----
+{
+  const back = $('back');
+  let timer = null, held = false;
+  back.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    back.classList.add('pressed');
+    held = false;
+    timer = setTimeout(() => { held = true; haptic('medium'); key('KEY_HOME'); }, 600);
+  });
+  back.addEventListener('pointerup', () => {
+    clearTimeout(timer);
+    back.classList.remove('pressed');
+    if (!held) { haptic(); key('KEY_RETURN'); }
+  });
+  back.addEventListener('pointercancel', () => { clearTimeout(timer); back.classList.remove('pressed'); });
+  back.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// ---- 底部面板：更多、设置 ----
+const openSheet = (id, on = true) => { $(id).hidden = !on; };
+$('open-more').onclick = () => { haptic(); openSheet('more'); };
+for (const el of document.querySelectorAll('[data-close]')) el.onclick = () => { el.parentElement.hidden = true; };
+
+// ---- 应用 ----
+// 2020 款这类电视不回 ed.installedApp.get，改由后端问电视的 REST 接口（常用应用里装了哪些）
+// 电视查一个应用要 6–8 秒，查一遍要半分钟：结果存下来，一天才重新查一次
+async function loadApps(attempt = 0) {
+  const ip = store.get('ip');
+  const cached = store.get('apps:' + ip);
+  if (cached) showApps(cached);
+  if (cached && Date.now() - (store.get('apps-time:' + ip) || 0) < 86400000) return;
+  try {
+    const r = await fetch(`/api/apps?ip=${ip}`);
+    const list = r.ok ? await r.json() : [];
+    if (list.length) {
+      store.set('apps:' + ip, list);
+      store.set('apps-time:' + ip, Date.now());
+      return showApps(list);
+    }
+  } catch {}
+  if (attempt < 1) setTimeout(() => loadApps(attempt + 1), 3000);
+}
+
+// 应用按钮统一中性色，不用品牌色
+function tile(name, _, onclick) {
+  const b = document.createElement('button');
+  b.className = 'tile';
+  b.textContent = name;
+  b.onclick = onclick;
+  return b;
+}
+
+// 不想在顶部看到的应用（默认藏 Netflix、Prime Video），在设置里改
+const hiddenApps = () => store.get('hidden-apps') ?? ['Netflix', 'Prime Video'];
+
+function showApps(list) {
+  const box = $('apps');
+  box.replaceChildren(tile('Fire TV', 'firetv', openFireTV));
+  showPicks(list);
+  for (const a of list.filter((a) => !hiddenApps().includes(a.name))) {
+    const b = tile(a.name);
+    b.onclick = async () => {
+      haptic();
+      const r = await fetch(`/api/apps/${a.id}?ip=${store.get('ip')}`, { method: 'POST' }).catch(() => null);
+      if (!r?.ok) setState(`打不开 ${a.name}`, 'bad');
+    };
+    box.append(b);
+  }
+}
+
+function showPicks(list) {
+  const box = $('picks');
+  box.replaceChildren();
+  for (const a of list) {
+    const b = document.createElement('button');
+    b.textContent = a.name;
+    b.className = hiddenApps().includes(a.name) ? '' : 'on';
+    b.onclick = () => {
+      const hidden = new Set(hiddenApps());
+      if (hidden.has(a.name)) hidden.delete(a.name); else hidden.add(a.name);
+      store.set('hidden-apps', [...hidden]);
+      haptic();
+      showApps(list);
+    };
+    box.append(b);
+  }
+}
+
+// ---- Fire TV：切到它所在的 HDMI 口，电视通过 HDMI 联动把它唤醒 ----
+function showHDMI() {
+  const n = store.get('firetv-hdmi');
+  for (const b of $('hdmi').children) b.classList.toggle('on', b.dataset.hdmi === String(n));
+}
+$('hdmi').onclick = (e) => {
+  const b = e.target.closest('[data-hdmi]');
+  if (!b) return;
+  store.set('firetv-hdmi', Number(b.dataset.hdmi));
+  showHDMI();
+  haptic();
+  key('KEY_HDMI' + b.dataset.hdmi);
+};
+function openFireTV() {
+  const n = store.get('firetv-hdmi');
+  if (!n) {
+    $('settings').hidden = false;
+    setState('先选 Fire TV 插在哪个 HDMI 口', 'wait');
+    return;
+  }
+  haptic('medium');
+  key('KEY_HDMI' + n);
+}
+showHDMI();
+showApps(store.get('apps:' + store.get('ip')) || []);
+
+// ---- 文字输入：电视上弹出键盘时显示 ----
+$('send-text').onclick = () => {
+  const text = $('text').value;
+  if (!text) return;
+  send({ method: 'ms.remote.control', params: { Cmd: btoa(unescape(encodeURIComponent(text))), DataOfCmd: 'base64', TypeOfRemote: 'SendInputString' } });
+  send({ method: 'ms.remote.control', params: { TypeOfRemote: 'SendInputEnd' } });
+  $('text').value = '';
+};
+$('text').onkeydown = (e) => { if (e.key === 'Enter') $('send-text').click(); };
+
+// ---- 设置 ----
+$('open-settings').onclick = () => { haptic(); openSheet('settings'); };
+$('connect').onclick = () => {
+  const ip = $('ip').value.trim();
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { $('hint').textContent = 'IP 格式不对'; return; }
+  store.set('ip', ip);
+  $('hint').textContent = '';
+  connect();
+};
+$('ip').value = store.get('ip') || '';
+
+// 切回前台时重连（Aether 在后台时连接会断）
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !ready) connect(); });
+connect();
+</script>
+
+</body>
+</html>

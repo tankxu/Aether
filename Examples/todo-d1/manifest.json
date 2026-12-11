@@ -1,0 +1,6 @@
+{
+  "id": "todo",
+  "name": "待办",
+  "description": "带后端的小应用示例：D1 数据库 + KV，同一个目录可以 wrangler deploy 到 Cloudflare",
+  "icon": { "symbol": "checklist", "colors": ["#60a5fa", "#2563eb"] }
+}

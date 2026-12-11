@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>待办</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f2f2f7; --card: #fff; --line: rgba(60,60,67,.18); --muted: #8a8a8e; --accent: #2563eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --card: #1c1c1e; --line: rgba(84,84,88,.6); --muted: #98989f; --accent: #60a5fa; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px -apple-system, system-ui, sans-serif; background: var(--bg); color: CanvasText;
+         padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  h1 { font-size: 30px; margin: 8px 4px 4px; }
+  .stats { color: var(--muted); font-size: 14px; margin: 0 4px 16px; min-height: 1.2em; }
+  form { display: flex; gap: 8px; margin-bottom: 16px; }
+  input[type=text] { flex: 1; font: inherit; padding: 12px 14px; border-radius: 12px; border: 0; background: var(--card); color: inherit; min-width: 0; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 0 16px; background: var(--accent); color: #fff; font-weight: 600; }
+  ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 14px; overflow: hidden; }
+  li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 48px; }
+  li + li { border-top: .5px solid var(--line); }
+  li.done span { color: var(--muted); text-decoration: line-through; }
+  li span { flex: 1; word-break: break-word; }
+  li input { width: 22px; height: 22px; accent-color: var(--accent); }
+  li button { background: none; color: var(--muted); padding: 4px 8px; font-size: 20px; }
+  .empty { padding: 24px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+  <h1>待办</h1>
+  <p class="stats" id="stats"></p>
+  <form id="form"><input type="text" id="title" placeholder="要做什么？" autocomplete="off"><button>添加</button></form>
+  <ul id="list"></ul>
+<script>
+const api = async (path, options = {}) => {
+  const r = await fetch('/api' + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+};
+
+async function refresh() {
+  const [todos, stats] = await Promise.all([api('/todos'), api('/stats')]);
+  const list = document.getElementById('list');
+  list.replaceChildren(...(todos.length ? todos.map(row) : [Object.assign(document.createElement('li'), { className: 'empty', textContent: '还没有待办' })]));
+  document.getElementById('stats').textContent = `${stats.greeting} · 共 ${stats.total} 项，完成 ${stats.done} 项 · 第 ${stats.visits} 次打开`;
+}
+
+function row(t) {
+  const li = document.createElement('li');
+  li.className = t.done ? 'done' : '';
+  const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!t.done });
+  box.onchange = async () => { await api('/todos/' + t.id, { method: 'PATCH', body: JSON.stringify({ done: box.checked }) }); refresh(); };
+  const text = Object.assign(document.createElement('span'), { textContent: t.title });
+  const del = Object.assign(document.createElement('button'), { textContent: '×', title: '删除' });
+  del.onclick = async () => { await api('/todos/' + t.id, { method: 'DELETE' }); refresh(); };
+  li.append(box, text, del);
+  return li;
+}
+
+document.getElementById('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('title');
+  try {
+    await api('/todos', { method: 'POST', body: JSON.stringify({ title: input.value }) });
+    input.value = '';
+    refresh();
+  } catch (err) { console.error(err); alert(err.message); }
+};
+
+refresh().catch((e) => { console.error('加载失败', e); document.getElementById('stats').textContent = '加载失败：' + e.message; });
+</script>
+</body>
+</html>

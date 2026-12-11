@@ -1,0 +1,8 @@
+{
+  "id": "samsung-remote",
+  "name": "三星电视遥控",
+  "description": "在同一个 Wi-Fi 里遥控三星智能电视：方向键、音量、打开应用、输入文字",
+  "version": 1,
+  "icon": { "symbol": "tv.fill", "colors": ["#3b3b46", "#121218"] },
+  "permissions": []
+}

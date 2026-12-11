@@ -1,0 +1,18 @@
+{
+  // 同一份配置：Aether 里本地运行，或者 wrangler deploy 到 Cloudflare
+  "name": "aether-todo",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+  },
+  "d1_databases": [
+    // 部署到 Cloudflare 前：wrangler d1 create aether-todo，把 database_id 填上
+    { "binding": "DB", "database_name": "aether-todo", "database_id": "00000000-0000-0000-0000-000000000000" },
+  ],
+  "kv_namespaces": [
+    { "binding": "KV", "id": "00000000000000000000000000000000" },
+  ],
+  "vars": { "GREETING": "你好，来自后端" },
+}
