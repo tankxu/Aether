@@ -1,0 +1,37 @@
+# NAS 上：cp .env.example .env，填好令牌后 docker compose up -d --build
+services:
+  aether:
+    build: .
+    restart: unless-stopped
+    environment:
+      AETHER_TOKEN: ${AETHER_TOKEN:?在 .env 里设置 AETHER_TOKEN}
+      AETHER_DOMAIN: ${AETHER_DOMAIN:-poplab.ai}
+      # 写应用的 Agent 用的模型，有哪个 Key 就能用哪个
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      AETHER_DEFAULT_MODEL: ${AETHER_DEFAULT_MODEL:-}
+      AETHER_EXTRA_MODELS: ${AETHER_EXTRA_MODELS:-}
+      # 账号：邮箱验证码走 Resend，Google 登录要 OAuth 客户端；管理员能看到所有应用
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:-Aether <noreply@poplab.ai>}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      AETHER_ADMIN_EMAILS: ${AETHER_ADMIN_EMAILS:-}
+      AETHER_ALLOWED_EMAILS: ${AETHER_ALLOWED_EMAILS:-}
+    volumes:
+      - aether-data:/data
+    # 只给局域网调试用；公网走下面的 tunnel
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.9.1
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --protocol http2 run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?在 .env 里设置 TUNNEL_TOKEN}
+    depends_on:
+      - aether
+
+volumes:
+  aether-data:

@@ -1,0 +1,16 @@
+{
+  "name": "aether-server",
+  "private": true,
+  "type": "module",
+  "description": "Aether 服务端：托管小应用（Cloudflare Workers 兼容，D1 / KV 用本地 SQLite）",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
+    "miniflare": "^4.20260730.0"
+  }
+}
