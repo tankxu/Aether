@@ -37,6 +37,22 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
+        #if DEBUG
+        // -AetherMITMProto：装上代理自检插件（解密 example.com / httpbin.org，往网页里注入自检）
+        if ProcessInfo.processInfo.arguments.contains("-AetherMITMProto") { PluginSelfTest.install() }
+        #endif
+        // 有开着的改写插件时启动代理：要在创建任何网页之前
+        PluginStore.shared.activate()
+        #if DEBUG
+        // -AetherDevServer <令牌>：打开局域网开发并用指定令牌（真机测试用），地址写进调试日志
+        if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-AetherDevServer") {
+            let args = ProcessInfo.processInfo.arguments
+            if i + 1 < args.count { DevGrants.shared.debugEnsure(token: args[i + 1]) }
+            UserDefaults.standard.set(true, forKey: DevServer.enabledKey)
+            DebugLog.log("devserver \(DevServer.shared.addresses.map(\.url))")
+        }
+        #endif
+        if DevServer.shared.isEnabled { DevServer.shared.start() }
         let browser = BrowserViewController()
         window.rootViewController = browser
         window.makeKeyAndVisible()
@@ -56,6 +72,26 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if args.contains("-AetherLandscape") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { browser.debugShow("landscape") }
         }
+        // -AetherAgent '[{"method":"page.click","params":{...},"wait":1}]'：以 Agent 身份依次调用能力，结果写进调试日志
+        if let i = args.firstIndex(of: "-AetherAgent"), i + 1 < args.count,
+           let calls = (try? JSONSerialization.jsonObject(with: Data(args[i + 1].utf8))) as? [[String: Any]] {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                for call in calls {
+                    try? await Task.sleep(for: .seconds((call["wait"] as? NSNumber)?.doubleValue ?? 0))
+                    let method = call["method"] as? String ?? ""
+                    do {
+                        let result = try await CapabilityRegistry.shared.call(method, params: call["params"] as? [String: Any] ?? [:], caller: .agent)
+                        var text = result.flatMap { JSONSerialization.isValidJSONObject($0) ? (try? JSONSerialization.data(withJSONObject: $0)).map { String(decoding: $0, as: UTF8.self) } : "\($0)" } ?? "null"
+                        text = text.replacingOccurrences(of: #""data:image[^"]+""#, with: "\"<image>\"", options: .regularExpression)
+                        DebugLog.log("agent \(method) ok: \(text.prefix(1500))")
+                    } catch {
+                        DebugLog.log("agent \(method) error: \(error.localizedDescription)")
+                    }
+                }
+                DebugLog.log("agent done")
+            }
+        }
         if let i = args.firstIndex(of: "-AetherDebugUI"), i + 1 < args.count {
             let what = args[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { browser.debugShow(what) }
@@ -69,11 +105,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        DevServer.shared.resume()
+        DeviceLink.shared.refresh()
+        HTTPProxy.shared.resume()
+        LANServer.shared.resume()
         browser?.setPrivacyCover(false)
         browser?.sceneDidBecomeActive()
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        DeviceLink.shared.stop()
         browser?.sceneDidEnterBackground()
         browser?.saveSession()
     }
