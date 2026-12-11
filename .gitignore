@@ -4,3 +4,18 @@ build/
 *.xcodeproj/
 # 本机签名配置
 Config/Local.xcconfig
+
+# 本机缓存与凭据，不入库
+.cloudflare/
+.wrangler/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+node_modules/
+DerivedData/
+dist/
