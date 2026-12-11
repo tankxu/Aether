@@ -15,6 +15,8 @@
 
 它也是一个在手机上 Vibe Coding 的工具：说一句想要什么，Agent 就把小工具、小游戏写好，装进 Aether 直接用。
 
+电视版见 [Aether TV](https://github.com/tankxu/AetherTV)：在 Fire TV / Android TV 上用遥控器看 YouTube。
+
 ## 界面预览
 
 以下为 iPhone 18 Pro 模拟器实拍。
