@@ -1,0 +1,168 @@
+/* Aether 小应用公共样式：aether-app://<id>/_aether/ui.css
+   手机优先，跟随系统深浅色。以后 Agent 生成的小应用也用这一套，保证观感一致。 */
+:root {
+  color-scheme: light dark;
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-2: #f2f2f7;
+  --text: #111114;
+  --text-2: #5d5d66;
+  --text-3: #9a9aa3;
+  --line: rgba(60, 60, 67, 0.14);
+  --accent: #6e56f8;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(110, 86, 248, 0.12);
+  --green: #1f9d55;
+  --green-soft: rgba(31, 157, 85, 0.12);
+  --red: #e5484d;
+  --red-soft: rgba(229, 72, 77, 0.12);
+  --orange: #e8890c;
+  --radius: 14px;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0f;
+    --surface: #17171c;
+    --surface-2: #222229;
+    --text: #f2f2f5;
+    --text-2: #a8a8b3;
+    --text-3: #6c6c77;
+    --line: rgba(255, 255, 255, 0.09);
+    --accent: #8f7bff;
+    --accent-soft: rgba(143, 123, 255, 0.16);
+    --green: #3dd68c;
+    --green-soft: rgba(61, 214, 140, 0.14);
+    --red: #ff6369;
+    --red-soft: rgba(255, 99, 105, 0.14);
+    --orange: #ffb224;
+    --shadow: none;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* hidden 属性总是生效（不然会被 .field、.row 这些 display 规则盖掉） */
+[hidden] { display: none !important; }
+/* 手机上：不双击放大；状态栏取的是最顶上的颜色，html 和 body 同色 */
+html { -webkit-text-size-adjust: 100%; touch-action: manipulation; background: var(--bg); }
+img, video, canvas, iframe { max-width: 100%; }
+/* 可点的控件长按不弹选择 / 拷贝菜单 */
+button, .btn, .seg, .badge, .tap, [role=button] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.app {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 18px 16px calc(env(safe-area-inset-bottom) + 96px);
+}
+
+/* 标题区 */
+.hero { display: flex; align-items: center; gap: 12px; margin: 6px 2px 18px; }
+.hero-icon {
+  width: 44px; height: 44px; border-radius: 11px; flex: none;
+  display: grid; place-items: center; color: #fff; font-size: 22px;
+  background: linear-gradient(160deg, var(--accent), #b05cf5);
+}
+.hero h1 { font-size: 24px; line-height: 1.15; margin: 0; letter-spacing: -0.02em; }
+.hero p { margin: 2px 0 0; color: var(--text-2); font-size: 13px; }
+
+h2.section { font-size: 13px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.04em; margin: 22px 4px 8px; }
+
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--shadow);
+}
+.stack > * + * { margin-top: 10px; }
+.row { display: flex; align-items: center; gap: 10px; }
+.row.between { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+.wrap { flex-wrap: wrap; }
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+.small { font-size: 12.5px; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+
+/* 列表 */
+.list { background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.list > .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 48px; }
+.list > .item + .item { border-top: 0.5px solid var(--line); }
+.list > .item.tap:active { background: var(--surface-2); }
+.item .title { font-weight: 500; }
+.item .sub { color: var(--text-2); font-size: 12.5px; }
+
+/* 按钮 */
+button { font: inherit; color: inherit; }
+.btn {
+  appearance: none; border: 0; border-radius: 999px; cursor: pointer;
+  padding: 10px 16px; min-height: 40px; font-weight: 600; font-size: 14.5px;
+  background: var(--surface-2); color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  transition: transform 0.08s ease, opacity 0.15s;
+}
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; }
+.btn.primary { background: var(--accent); color: var(--accent-text); }
+.btn.soft { background: var(--accent-soft); color: var(--accent); }
+.btn.danger { background: var(--red-soft); color: var(--red); }
+.btn.small { min-height: 32px; padding: 6px 12px; font-size: 13px; }
+.btn.block { width: 100%; }
+
+/* 分段控件 */
+.seg { display: flex; background: var(--surface-2); border-radius: 10px; padding: 2px; gap: 2px; }
+.seg button {
+  flex: 1; border: 0; background: transparent; border-radius: 8px; padding: 7px 8px;
+  font-size: 13.5px; font-weight: 600; color: var(--text-2);
+}
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+
+/* 标签 */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; background: var(--surface-2); color: var(--text-2); white-space: nowrap;
+}
+.badge.accent { background: var(--accent-soft); color: var(--accent); }
+.badge.ok { background: var(--green-soft); color: var(--green); }
+.badge.bad { background: var(--red-soft); color: var(--red); }
+
+/* 输入 */
+input[type=text], input[type=search], input[type=url], input[type=password], textarea, select {
+  width: 100%; font: inherit; font-size: 16px; color: var(--text);
+  background: var(--surface-2); border: 1px solid transparent; border-radius: 10px; padding: 10px 12px; outline: none;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+textarea { resize: vertical; min-height: 96px; font-family: var(--mono); font-size: 16px; line-height: 1.5; }
+label.field { display: block; }
+label.field > span { display: block; font-size: 12.5px; color: var(--text-2); margin: 0 2px 6px; }
+
+pre.code {
+  margin: 0; padding: 12px; border-radius: 10px; background: var(--surface-2); overflow: auto; max-height: 360px;
+  font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word;
+}
+
+.stat { flex: 1; min-width: 0; }
+.stat .num { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat .lbl { font-size: 12px; color: var(--text-2); }
+
+.empty { text-align: center; color: var(--text-3); padding: 36px 12px; }
+
+.banner { border-radius: 12px; padding: 12px 14px; background: var(--red-soft); color: var(--red); font-size: 14px; margin-bottom: 12px; }
+.banner.info { background: var(--accent-soft); color: var(--accent); }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 90px); transform: translateX(-50%);
+  background: rgba(30, 30, 36, 0.92); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px;
+  z-index: 100; pointer-events: none; animation: toast 2.2s ease forwards;
+}
+@keyframes toast { 0% { opacity: 0; transform: translate(-50%, 8px); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 0.7s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>UI 自动化实验室</title>
+<link rel="stylesheet" href="_aether/ui.css">
+<script src="_aether/kit.js"></script>
+<style>
+  .hero-icon { background: linear-gradient(160deg, #a78bfa, #6d28d9); }
+  .suite .row { align-items: flex-start; }
+  .suite h3 { margin: 0; font-size: 15.5px; }
+  .suite p { margin: 3px 0 0; font-size: 12.5px; color: var(--text-2); }
+  .step { display: flex; gap: 10px; padding: 9px 0; align-items: flex-start; font-size: 13.5px; }
+  .step + .step { border-top: 0.5px solid var(--line); }
+  .mark { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; margin-top: 1px; }
+  .mark.ok { background: var(--green); }
+  .mark.bad { background: var(--red); }
+  .step .err { color: var(--red); font-size: 12.5px; margin-top: 3px; word-break: break-word; }
+  .shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .shots img { width: 100%; border-radius: 8px; border: 0.5px solid var(--line); display: block; aspect-ratio: 9 / 16; object-fit: cover; object-position: top; }
+  .shots figure { margin: 0; }
+  .shots figcaption { font-size: 11px; color: var(--text-2); margin-top: 3px; }
+  .viewer { position: fixed; inset: 0; background: rgba(0,0,0,.86); display: grid; place-items: center; z-index: 50; padding: 24px; }
+  .viewer img { max-width: 100%; max-height: 100%; border-radius: 10px; }
+  .el { display: flex; gap: 8px; padding: 9px 0; align-items: center; font-size: 13.5px; }
+  .el + .el { border-top: 0.5px solid var(--line); }
+  .el .ref { font-family: var(--mono); color: var(--text-3); font-size: 12px; width: 32px; flex: none; }
+  .el.pick { background: var(--accent-soft); margin: 0 -14px; padding: 9px 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="hero-icon">☝︎</div>
+    <div class="grow"><h1>UI 自动化实验室</h1><p>浏览器替你点击、输入、检查结果</p></div>
+  </div>
+
+  <div class="seg" id="tabs"><button data-pane="tests" class="on">测试用例</button><button data-pane="remote">遥控网页</button></div>
+
+  <!-- 测试用例 -->
+  <section id="tests">
+    <h2 class="section">内置用例</h2>
+    <div id="suites" class="stack"></div>
+
+    <h2 class="section">自定义用例</h2>
+    <div class="card stack">
+      <p class="small muted" style="margin:0">步骤就是 JSON，以后 Agent 也会这样写测试来检查自己做的页面。<br>do 可以是 open、click、type、press、select、scroll、waitFor、check、screenshot、wait、back。</p>
+      <textarea id="custom" rows="12" spellcheck="false"></textarea>
+      <button class="btn primary" id="run-custom">运行</button>
+    </div>
+
+    <div id="report-wrap" hidden>
+      <h2 class="section">测试报告</h2>
+      <div class="card" id="report"></div>
+    </div>
+  </section>
+
+  <!-- 遥控网页 -->
+  <section id="remote" hidden>
+    <h2 class="section">选择网页</h2>
+    <div class="card stack">
+      <select id="tab-picker"></select>
+      <div class="row">
+        <button class="btn primary grow" id="read">读取网页结构</button>
+        <button class="btn" id="go">切过去看</button>
+      </div>
+    </div>
+    <div id="remote-out"></div>
+  </section>
+</div>
+
+<script>
+const { h, toast, json } = kit;
+const $ = (s) => document.querySelector(s);
+
+const SUITES = [
+  {
+    title: '登录与待办',
+    note: '本地示例应用：表单校验、异步登录、回车提交、勾选、下拉框、等待异步内容',
+    url: 'aether-app://ui-lab/target.html',
+    steps: [
+      { do: 'click', text: '登录', role: 'button', name: '空表单直接点登录' },
+      { do: 'check', text: '请输入用户名', name: '出现“请输入用户名”' },
+      { do: 'type', selector: '#user', text: 'Tank' },
+      { do: 'type', selector: '#pass', text: 'aether' },
+      { do: 'click', text: '登录', role: 'button' },
+      { do: 'waitFor', text: '欢迎，Tank', name: '等待登录完成' },
+      { do: 'select', selector: '#priority', value: '重要' },
+      { do: 'type', selector: '#new-todo', text: '给 Agent 写测试', submit: true },
+      { do: 'type', selector: '#new-todo', text: '发布新版本', submit: true },
+      { do: 'check', selector: '#todos li', count: 2, name: '列表里有 2 项' },
+      { do: 'click', selector: '#todos li:first-child input', name: '勾选第一项' },
+      { do: 'check', text: '已完成 1 / 2' },
+      { do: 'click', text: '加载更多' },
+      { do: 'waitFor', text: '已加载 3 条推荐' },
+      { do: 'screenshot', name: '最终画面' },
+    ],
+  },
+  {
+    title: '故意失败的用例',
+    note: '看看失败时的报告：哪一步、为什么、现场截图',
+    url: 'aether-app://ui-lab/target.html',
+    steps: [
+      { do: 'type', selector: '#user', text: 'Tank' },
+      { do: 'type', selector: '#pass', text: '12' },
+      { do: 'click', text: '登录', role: 'button' },
+      { do: 'waitFor', text: '欢迎', timeout: 2000, name: '期望登录成功（密码太短，会失败）' },
+    ],
+  },
+  {
+    title: 'Hacker News 导航',
+    note: '真实网站（需要联网）：等页面出来、点导航链接、检查列表',
+    url: 'https://news.ycombinator.com/',
+    steps: [
+      { do: 'waitFor', selector: '.athing', name: '首页列表出现' },
+      { do: 'click', text: 'new', role: 'link', name: '点“new”' },
+      { do: 'waitFor', selector: '.athing', name: '最新列表出现' },
+      { do: 'check', selector: '.athing', name: '列表不为空' },
+      { do: 'screenshot', name: '最新文章' },
+    ],
+  },
+  {
+    title: 'DuckDuckGo 搜索',
+    note: '真实网站（需要联网）：在搜索框逐字输入、回车提交、等结果',
+    url: 'https://lite.duckduckgo.com/lite/',
+    steps: [
+      { do: 'type', selector: 'input[name=q]', text: 'WebKit content world', submit: true },
+      { do: 'waitFor', text: 'WebKit', timeout: 10000, name: '等搜索结果' },
+      { do: 'screenshot', name: '搜索结果' },
+    ],
+  },
+];
+
+// ---------- 测试用例 ----------
+
+let running = false;
+
+async function runSuite(suite, button) {
+  if (running) return;
+  running = true;
+  document.querySelectorAll('.run').forEach((b) => (b.disabled = true));
+  const label = button.textContent;
+  button.replaceChildren(h('span', { class: 'spin' }), ' 运行中');
+  try {
+    const report = await aether.test.run({ title: suite.title, url: suite.url, steps: suite.steps });
+    showReport(report);
+    kit.store.set('lastReport', { ...report, steps: report.steps.map((s) => ({ ...s, screenshot: undefined })) });
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    running = false;
+    button.textContent = label;
+    document.querySelectorAll('.run').forEach((b) => (b.disabled = false));
+  }
+}
+
+function showReport(r, scroll = true) {
+  const shots = r.steps.filter((s) => s.screenshot);
+  $('#report').replaceChildren(
+    h('div', { class: 'row between' },
+      h('div', {}, h('b', {}, r.title), h('div', { class: 'small muted' }, `${(r.ms / 1000).toFixed(1)} 秒 · ${r.passed}/${r.total} 步通过`)),
+      h('span', { class: `badge ${r.ok ? 'ok' : 'bad'}` }, r.ok ? '通过' : '未通过')),
+    h('div', { style: { marginTop: '8px' } }, r.steps.map((s) => h('div', { class: 'step' },
+      h('span', { class: `mark ${s.ok ? 'ok' : 'bad'}` }, s.ok ? '✓' : '✕'),
+      h('div', { class: 'grow' }, h('div', {}, s.name), s.error ? h('div', { class: 'err' }, s.error) : null),
+      h('span', { class: 'faint small' }, `${s.ms}ms`)))),
+    shots.length ? h('div', { class: 'shots' }, shots.map((s) => h('figure', {},
+      h('img', { src: s.screenshot, onclick: () => view(s.screenshot) }), h('figcaption', {}, `${s.index}. ${s.name}`)))) : null);
+  $('#report-wrap').hidden = false;
+  if (scroll) $('#report-wrap').scrollIntoView({ behavior: 'smooth' });
+}
+
+function view(src) {
+  const v = h('div', { class: 'viewer', onclick: () => v.remove() }, h('img', { src }));
+  document.body.append(v);
+}
+
+$('#suites').append(...SUITES.map((suite) => {
+  const button = h('button', { class: 'btn primary small run' }, '运行');
+  button.addEventListener('click', () => runSuite(suite, button));
+  return h('div', { class: 'card suite' }, h('div', { class: 'row' },
+    h('div', { class: 'grow' }, h('h3', {}, suite.title), h('p', {}, suite.note), h('p', { class: 'faint' }, `${suite.steps.length} 步`)),
+    button));
+}));
+
+$('#custom').value = json({ title: '我的用例', url: 'https://example.com/', steps: [
+  { do: 'check', text: 'Example Domain' },
+  { do: 'click', selector: 'a' },
+  { do: 'screenshot' },
+] });
+$('#run-custom').addEventListener('click', (e) => {
+  let suite;
+  try { suite = JSON.parse($('#custom').value); } catch (err) { return toast('不是合法的 JSON'); }
+  runSuite(suite, e.currentTarget);
+});
+
+// ---------- 遥控网页 ----------
+
+async function loadTabs() {
+  const [tabs, current] = await Promise.all([aether.tabs.list(), aether.tabs.current()]);
+  const web = tabs.filter((t) => !t.home && !t.app);
+  const picker = $('#tab-picker');
+  picker.replaceChildren(...web.map((t) => h('option', { value: t.id }, t.title || t.url)));
+  if (current.target) picker.value = current.target.id;
+  if (!web.length) picker.replaceChildren(h('option', { value: '' }, '没有打开的网页'));
+}
+
+async function readPage() {
+  const tab = $('#tab-picker').value;
+  if (!tab) return toast('先打开一个网页');
+  const out = $('#remote-out');
+  out.replaceChildren(h('div', { class: 'card muted small row' }, h('span', { class: 'spin' }), '读取中…'));
+  try {
+    const snap = await aether.page.snapshot({ tab, limit: 80 });
+    out.replaceChildren(h('h2', { class: 'section' }, `${snap.total} 个可交互元素 · 点一个来操作`),
+      h('div', { class: 'card' }, snap.elements.map((e) => elementRow(e, tab))));
+  } catch (e) {
+    out.replaceChildren(h('div', { class: 'banner' }, e.message));
+  }
+}
+
+function elementRow(e, tab) {
+  const row = h('div', { class: 'el' },
+    h('span', { class: 'ref' }, `#${e.ref}`), h('span', { class: 'badge' }, e.role),
+    h('span', { class: 'grow ellipsis' }, e.name || h('i', { class: 'faint' }, '（无名字）'), e.value ? h('span', { class: 'faint' }, ` = ${e.value}`) : null));
+  row.addEventListener('click', () => {
+    document.querySelectorAll('.el.pick, .actions').forEach((n) => (n.classList?.contains('actions') ? n.remove() : n.classList.remove('pick')));
+    row.classList.add('pick');
+    const isText = ['textbox', 'searchbox', 'combobox'].includes(e.role) && e.tag !== 'select';
+    const input = isText ? h('input', { type: 'text', placeholder: '要输入的文字', value: '' }) : null;
+    const act = async () => {
+      try {
+        if (isText) await aether.page.type({ tab, ref: e.ref, value: input.value, submit: true });
+        else await aether.page.click({ tab, ref: e.ref });
+        toast(isText ? '已输入并回车' : '已点击');
+        setTimeout(readPage, 900);
+      } catch (err) { toast(err.message); }
+    };
+    row.after(h('div', { class: 'actions row', style: { padding: '0 0 10px' } }, input,
+      h('button', { class: 'btn primary small', onclick: act }, isText ? '输入' : '点击')));
+  });
+  return row;
+}
+
+$('#read').addEventListener('click', readPage);
+$('#go').addEventListener('click', () => { const tab = $('#tab-picker').value; if (tab) aether.tabs.select({ tab }); });
+
+for (const b of document.querySelectorAll('#tabs button')) {
+  b.addEventListener('click', () => {
+    for (const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on', x === b);
+    $('#tests').hidden = b.dataset.pane !== 'tests';
+    $('#remote').hidden = b.dataset.pane !== 'remote';
+    if (b.dataset.pane === 'remote') loadTabs();
+  });
+}
+
+(async () => {
+  if (!kit.requireAether()) return;
+  const last = await kit.store.get('lastReport');
+  if (last) showReport(last, false);
+})();
+</script>
+</body>
+</html>

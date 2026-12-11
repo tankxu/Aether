@@ -1,0 +1,9 @@
+{
+  "id": "insights",
+  "name": "浏览足迹",
+  "names": { "en": "Insights", "zh-Hant": "瀏覽足跡", "ja": "閲覧の記録", "ko": "탐색 기록", "es": "Actividad", "fr": "Activité" },
+  "description": "读取浏览记录和收藏，画出你的上网习惯",
+  "version": 1,
+  "icon": { "symbol": "chart.bar.fill", "colors": ["#38bdf8", "#4f46e5"] },
+  "permissions": ["browser.read", "browser.write"]
+}

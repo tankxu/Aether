@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>示例应用 · 待办</title>
+<link rel="stylesheet" href="_aether/ui.css">
+<style>
+  .hero-icon { background: linear-gradient(160deg, #f59e0b, #ef4444); }
+  .error { color: var(--red); font-size: 13px; min-height: 18px; margin-top: 6px; }
+  #todos li { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+  #todos li + li { border-top: 0.5px solid var(--line); }
+  #todos { list-style: none; margin: 0; padding: 0; }
+  #todos li.done span { text-decoration: line-through; color: var(--text-3); }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="hero-icon">✓</div>
+    <div class="grow"><h1>示例应用</h1><p>UI 自动化实验室的测试对象：登录、表单、异步加载</p></div>
+  </div>
+
+  <form class="card stack" id="login" novalidate>
+    <label class="field"><span>用户名</span><input type="text" id="user" name="user" placeholder="随便填" autocomplete="off"></label>
+    <label class="field"><span>密码</span><input type="password" id="pass" name="pass" placeholder="至少 4 位"></label>
+    <button class="btn primary block" type="submit">登录</button>
+    <div class="error" id="login-error"></div>
+  </form>
+
+  <div id="main" hidden>
+    <div class="card row between">
+      <div><b id="welcome"></b><div class="small muted" id="counter">已完成 0 / 0</div></div>
+      <button class="btn small" id="logout" type="button">退出</button>
+    </div>
+
+    <h2 class="section">待办</h2>
+    <div class="card">
+      <form class="row" id="add">
+        <input type="text" id="new-todo" placeholder="添加待办，回车确认" autocomplete="off">
+        <select id="priority" aria-label="优先级" style="width:96px">
+          <option value="normal">普通</option><option value="high">重要</option><option value="low">稍后</option>
+        </select>
+      </form>
+      <ul id="todos"></ul>
+    </div>
+
+    <h2 class="section">推荐</h2>
+    <div class="card">
+      <button class="btn soft block" id="more" type="button">加载更多</button>
+      <div id="feed" class="small muted" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const todos = [];
+
+$('#login').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const user = $('#user').value.trim();
+  const pass = $('#pass').value;
+  if (!user) return ($('#login-error').textContent = '请输入用户名');
+  if (pass.length < 4) return ($('#login-error').textContent = '密码至少 4 位');
+  $('#login-error').textContent = '登录中…';
+  // 模拟网络延迟：测试要会“等”
+  setTimeout(() => {
+    $('#login').hidden = true;
+    $('#main').hidden = false;
+    $('#welcome').textContent = `欢迎，${user}`;
+  }, 700);
+});
+
+$('#logout').addEventListener('click', () => { $('#main').hidden = true; $('#login').hidden = false; $('#login-error').textContent = ''; });
+
+function render() {
+  $('#todos').replaceChildren(...todos.map((t, i) => {
+    const li = document.createElement('li');
+    li.className = t.done ? 'done' : '';
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = t.done;
+    box.setAttribute('aria-label', `完成 ${t.text}`);
+    box.addEventListener('change', () => { t.done = box.checked; render(); });
+    const text = document.createElement('span');
+    text.className = 'grow';
+    text.textContent = t.text;
+    const pill = document.createElement('span');
+    pill.className = 'pill';
+    pill.textContent = { normal: '普通', high: '重要', low: '稍后' }[t.priority];
+    li.append(box, text, pill);
+    return li;
+  }));
+  $('#counter').textContent = `已完成 ${todos.filter((t) => t.done).length} / ${todos.length}`;
+}
+
+$('#add').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('#new-todo').value.trim();
+  if (!text) return;
+  todos.push({ text, done: false, priority: $('#priority').value });
+  $('#new-todo').value = '';
+  render();
+});
+
+$('#more').addEventListener('click', () => {
+  $('#more').disabled = true;
+  $('#feed').textContent = '加载中…';
+  setTimeout(() => {
+    $('#feed').textContent = '已加载 3 条推荐：读一本书、散步 20 分钟、整理桌面';
+    $('#more').disabled = false;
+  }, 1200);
+});
+</script>
+</body>
+</html>

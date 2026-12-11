@@ -15,6 +15,12 @@ targets:
     platform: iOS
     sources:
       - path: Aether
+        excludes:
+          - "Resources/MiniApps"
+      # 内置小应用按目录原样拷进 App（不能拍平：每个小应用都有自己的 index.html）
+      - path: Aether/Resources/MiniApps
+        type: folder
+        buildPhase: resources
     configFiles:
       Debug: Config/Base.xcconfig
       Release: Config/Base.xcconfig

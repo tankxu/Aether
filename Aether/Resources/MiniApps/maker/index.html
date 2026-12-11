@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>小应用工坊</title>
+<link rel="stylesheet" href="_aether/ui.css">
+<script src="_aether/kit.js"></script>
+<style>
+  .hero-icon { background: linear-gradient(160deg, #34d399, #0f766e); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .perm { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; }
+  .perm + .perm { border-top: 0.5px solid var(--line); }
+  .perm input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .perm code { font-family: var(--mono); font-size: 11.5px; color: var(--text-3); }
+  #code { min-height: 260px; }
+  .frame { border-radius: 14px; overflow: hidden; border: 0.5px solid var(--line); background: var(--bg); }
+  .frame iframe { width: 100%; height: 480px; border: 0; display: block; }
+  .icon-preview { width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; color: #fff; font-size: 20px; flex: none; }
+  .templates { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+  .templates .btn { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="hero-icon">⚒︎</div>
+    <div class="grow"><h1>小应用工坊</h1><p>HTML → 预览 → 安装到主屏幕。以后由 AI 来写这段代码</p></div>
+  </div>
+
+  <h2 class="section">从模板开始</h2>
+  <div class="templates" id="templates"></div>
+
+  <h2 class="section">基本信息</h2>
+  <div class="card stack">
+    <div class="grid2">
+      <label class="field"><span>名字</span><input type="text" id="name"></label>
+      <label class="field"><span>ID（网址里用）</span><input type="text" id="id" autocapitalize="off" autocomplete="off"></label>
+    </div>
+    <div class="row">
+      <div class="icon-preview" id="icon-preview"></div>
+      <label class="field grow"><span>图标（SF Symbol 名字）</span><input type="text" id="symbol" autocapitalize="off"></label>
+      <label class="field" style="width:84px"><span>颜色</span><input type="color" id="color" style="height:42px;padding:4px"></label>
+    </div>
+  </div>
+
+  <h2 class="section">权限</h2>
+  <div class="card" id="perms"></div>
+
+  <h2 class="section">index.html</h2>
+  <textarea id="code" spellcheck="false" autocapitalize="off"></textarea>
+
+  <div class="row" style="margin-top:12px">
+    <button class="btn grow" id="preview">预览</button>
+    <button class="btn primary grow" id="install">安装到主屏幕</button>
+  </div>
+
+  <div id="preview-wrap" hidden>
+    <h2 class="section">预览 <span class="faint" style="text-transform:none">（存储是临时的，其他能力要安装后才能用）</span></h2>
+    <div class="frame"><iframe id="frame" sandbox="allow-scripts allow-forms"></iframe></div>
+  </div>
+
+  <h2 class="section">我安装的小应用</h2>
+  <div class="list" id="installed"></div>
+</div>
+
+<script>
+const { h, toast } = kit;
+const $ = (s) => document.querySelector(s);
+
+const PERMISSIONS = [
+  ['browser.read', '读取浏览记录、收藏和标签页'],
+  ['browser.write', '管理标签页、收藏和浏览记录'],
+  ['page.control', '读取网页内容并代你点击、输入'],
+  ['settings', '修改浏览器设置'],
+];
+
+const HEAD = `<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="_aether/ui.css">
+<script src="_aether/kit.js"><\/script>`;
+
+const TEMPLATES = [
+  {
+    label: '计数器', name: '计数器', id: 'counter', symbol: 'plus.forwardslash.minus', color: '#f97316', perms: [],
+    code: `<!doctype html>
+<html><head>${HEAD}
+<style>.big{font-size:72px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:24px 0}</style>
+</head><body><div class="app">
+  <div class="hero"><div class="hero-icon">±</div><div><h1>计数器</h1><p>数字存在本机，关掉再开还在</p></div></div>
+  <div class="card"><div class="big" id="n">0</div>
+    <div class="row"><button class="btn grow" id="dec">−1</button><button class="btn primary grow" id="inc">+1</button></div>
+  </div>
+</div>
+<script>
+let n = 0;
+const show = () => (document.querySelector('#n').textContent = n);
+const save = () => kit.store.set('n', n);
+document.querySelector('#inc').onclick = () => { n++; show(); save(); aether.ui.haptic({ style: 'light' }); };
+document.querySelector('#dec').onclick = () => { n--; show(); save(); };
+kit.store.get('n').then((v) => { n = v || 0; show(); });
+<\/script></body></html>`,
+  },
+  {
+    label: '网页摘录', name: '网页摘录', id: 'clipper', symbol: 'scissors', color: '#0ea5e9', perms: ['browser.read', 'page.control'],
+    code: `<!doctype html>
+<html><head>${HEAD}</head><body><div class="app">
+  <div class="hero"><div class="hero-icon">✂︎</div><div><h1>网页摘录</h1><p>把你刚才看的网页存一段下来</p></div></div>
+  <button class="btn primary block" id="clip">摘录当前网页</button>
+  <h2 class="section">已保存</h2>
+  <div class="list" id="list"></div>
+</div>
+<script>
+const { h, fmt } = kit;
+let clips = [];
+const render = () => document.querySelector('#list').replaceChildren(...(clips.length ? clips.map((c) =>
+  h('div', { class: 'item tap', onclick: () => aether.tabs.open({ url: c.url }) },
+    h('div', { class: 'grow' }, h('div', { class: 'title ellipsis' }, c.title), h('div', { class: 'sub' }, c.text.slice(0, 120) + '…')),
+    h('span', { class: 'faint small' }, fmt.ago(c.time)))) : [h('div', { class: 'empty' }, '先去看一个网页，再回来点上面的按钮')]));
+document.querySelector('#clip').onclick = async () => {
+  try {
+    const page = await aether.page.text({ max: 600 });
+    clips.unshift({ url: page.url, title: page.title, text: page.text, time: Date.now() });
+    kit.store.set('clips', clips);
+    render();
+    kit.toast('已摘录：' + page.title);
+  } catch (e) { kit.toast(e.message); }
+};
+kit.store.get('clips').then((v) => { clips = v || []; render(); });
+<\/script></body></html>`,
+  },
+  {
+    label: '番茄钟', name: '番茄钟', id: 'pomodoro', symbol: 'timer', color: '#ef4444', perms: [],
+    code: `<!doctype html>
+<html><head>${HEAD}
+<style>.clock{font-size:76px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:20px 0 6px;letter-spacing:-0.03em}</style>
+</head><body><div class="app">
+  <div class="hero"><div class="hero-icon">◔</div><div><h1>番茄钟</h1><p>专注 25 分钟，完成的次数会记下来</p></div></div>
+  <div class="card"><div class="clock" id="clock">25:00</div>
+    <p class="muted small" style="text-align:center;margin:0 0 14px">今天完成 <b id="done">0</b> 个</p>
+    <div class="row"><button class="btn grow" id="reset">重置</button><button class="btn primary grow" id="start">开始</button></div>
+  </div>
+</div>
+<script>
+let left = 1500, timer = null, done = 0;
+const today = new Date().toDateString();
+const $ = (s) => document.querySelector(s);
+const show = () => { $('#clock').textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0'); $('#done').textContent = done; };
+$('#start').onclick = () => {
+  if (timer) { clearInterval(timer); timer = null; $('#start').textContent = '继续'; return; }
+  $('#start').textContent = '暂停';
+  timer = setInterval(() => {
+    if (--left > 0) return show();
+    clearInterval(timer); timer = null; left = 1500; done++;
+    kit.store.set('done', { day: today, n: done });
+    aether.ui.haptic({ style: 'success' }); kit.toast('完成一个番茄 🍅');
+    $('#start').textContent = '开始'; show();
+  }, 1000);
+};
+$('#reset').onclick = () => { clearInterval(timer); timer = null; left = 1500; $('#start').textContent = '开始'; show(); };
+kit.store.get('done').then((v) => { done = v && v.day === today ? v.n : 0; show(); });
+<\/script></body></html>`,
+  },
+];
+
+function load(t) {
+  $('#name').value = t.name;
+  $('#id').value = t.id;
+  $('#symbol').value = t.symbol;
+  $('#color').value = t.color;
+  $('#code').value = t.code;
+  for (const box of document.querySelectorAll('#perms input')) box.checked = t.perms.includes(box.value);
+  updateIcon();
+  $('#preview-wrap').hidden = true;
+}
+
+function updateIcon() {
+  const c = $('#color').value;
+  $('#icon-preview').style.background = `linear-gradient(160deg, ${c}, ${shade(c, -0.35)})`;
+  $('#icon-preview').textContent = ($('#name').value || '?')[0];
+}
+function shade(hex, amount) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v) => Math.max(0, Math.min(255, Math.round(v * (1 + amount))));
+  return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+// 预览：iframe 里没有 window.aether（只有已安装的小应用才有），先放一个只支持存储的替身
+const PREVIEW_SHIM = `<script>(() => {
+  const mem = {};
+  const ok = { storage: { get: async ({ key }) => mem[key] ?? null, set: async ({ key, value }) => { mem[key] = value; return true; }, all: async () => mem },
+    ui: { haptic: async () => true, toast: async () => true } };
+  const deny = (ns) => new Proxy({}, { get: (_, m) => async () => { throw new Error('预览里不能用 ' + ns + '.' + String(m) + '，安装后再试'); } });
+  window.aether = new Proxy({}, { get: (_, ns) => ok[ns] || deny(String(ns)) });
+})();<\/script>`;
+
+$('#preview').addEventListener('click', () => {
+  const code = $('#code').value;
+  $('#frame').srcdoc = code.includes('<head>') ? code.replace('<head>', '<head>' + PREVIEW_SHIM) : PREVIEW_SHIM + code;
+  $('#preview-wrap').hidden = false;
+  $('#preview-wrap').scrollIntoView({ behavior: 'smooth' });
+});
+
+$('#install').addEventListener('click', async () => {
+  const id = $('#id').value.trim().toLowerCase();
+  const name = $('#name').value.trim();
+  if (!name || !id) return toast('名字和 ID 都要填');
+  try {
+    const app = await aether.miniapps.install({
+      id, name, html: $('#code').value,
+      permissions: [...document.querySelectorAll('#perms input:checked')].map((b) => b.value),
+      icon: { symbol: $('#symbol').value.trim() || 'app', colors: [$('#color').value, shade($('#color').value, -0.35)] },
+    });
+    aether.ui.haptic({ style: 'success' });
+    toast(`“${app.name}”已安装到主屏幕`);
+    loadInstalled();
+  } catch (e) {
+    toast(e.message);
+  }
+});
+
+async function loadInstalled() {
+  const apps = (await aether.miniapps.list()).filter((a) => !a.builtIn);
+  $('#installed').replaceChildren(...(apps.length ? apps.map((a) => h('div', { class: 'item' },
+    h('div', { class: 'icon-preview', style: { background: `linear-gradient(160deg, ${a.icon.colors[0] || '#888'}, ${a.icon.colors[1] || a.icon.colors[0] || '#555'})`, width: '36px', height: '36px', borderRadius: '9px', fontSize: '15px' } }, a.name[0]),
+    h('div', { class: 'grow' }, h('div', { class: 'title' }, a.name), h('div', { class: 'sub mono' }, a.url)),
+    h('button', { class: 'btn small soft', onclick: () => aether.miniapps.open({ id: a.id }) }, '打开'),
+    h('button', { class: 'btn small danger', onclick: async () => { try { await aether.miniapps.uninstall({ id: a.id }); loadInstalled(); } catch (e) { toast(e.message); } } }, '卸载')))
+    : [h('div', { class: 'empty' }, '还没有。选一个模板，点“安装到主屏幕”试试')]));
+}
+
+$('#perms').append(...PERMISSIONS.map(([key, title]) => h('label', { class: 'perm' },
+  h('input', { type: 'checkbox', value: key }), h('span', { class: 'grow' }, title), h('code', {}, key))));
+$('#templates').append(...TEMPLATES.map((t) => h('button', { class: 'btn small soft', onclick: () => load(t) }, t.label)));
+for (const id of ['#name', '#color']) $(id).addEventListener('input', updateIcon);
+
+load(TEMPLATES[0]);
+if (kit.requireAether()) loadInstalled();
+</script>
+</body>
+</html>

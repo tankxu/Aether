@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>多人贪吃蛇</title>
+<style>
+  :root { color-scheme: dark; --lime: #a3e635; --ink: #0a0d16; --panel: rgba(16, 20, 34, 0.78); --line: rgba(255, 255, 255, 0.1); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: #f1f5f9;
+    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+  /* 在 Aether 里打开（主机）：底部有 Aether 的地址栏和按钮，往上让开 */
+  body.host .boost { bottom: calc(env(safe-area-inset-bottom) + 120px); }
+  body.host .invite { bottom: calc(env(safe-area-inset-bottom) + 132px); }
+
+  .hud { position: fixed; pointer-events: none; }
+  .board { top: calc(env(safe-area-inset-top) + 12px); right: 12px; width: 168px; padding: 8px 10px; border-radius: 12px;
+    background: var(--panel); backdrop-filter: blur(8px); font-size: 12px; }
+  .board h3 { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.08em; color: #94a3b8; font-weight: 700; }
+  .board .r { display: flex; gap: 6px; align-items: center; padding: 1.5px 0; }
+  .board .r b { width: 14px; color: #64748b; font-weight: 600; text-align: right; }
+  .board .r i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .board .r span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board .r em { font-style: normal; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+  .board .r.me span, .board .r.me em { color: var(--lime); font-weight: 700; }
+  .stats { top: calc(env(safe-area-inset-top) + 12px); left: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .score { padding: 7px 12px; border-radius: 12px; background: var(--panel); backdrop-filter: blur(8px); }
+  .score small { display: block; font-size: 10.5px; color: #94a3b8; letter-spacing: 0.06em; }
+  .score strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+  #mini { width: 96px; height: 96px; }
+  .feed { top: calc(env(safe-area-inset-top) + 14px); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .feed div { padding: 4px 10px; border-radius: 999px; background: var(--panel); font-size: 12.5px; animation: feed 3.2s forwards; white-space: nowrap; }
+  @keyframes feed { 0% { opacity: 0; transform: translateY(-6px); } 8%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+  .boost { position: fixed; left: 20px; bottom: calc(env(safe-area-inset-bottom) + 28px); width: 76px; height: 76px; border-radius: 50%;
+    border: 2px solid rgba(163, 230, 53, 0.55); background: rgba(163, 230, 53, 0.14); color: var(--lime); font-weight: 800; font-size: 14px;
+    display: grid; place-items: center; touch-action: none; }
+  .boost.on { background: rgba(163, 230, 53, 0.38); transform: scale(0.94); }
+  .invite { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 34px); border: 0; padding: 9px 16px;
+    border-radius: 999px; background: var(--panel); backdrop-filter: blur(8px); font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 7px; }
+  .invite i { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px var(--lime); }
+
+  /* 面板 */
+  .sheet { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(5, 7, 13, 0.6); backdrop-filter: blur(6px); z-index: 10; }
+  .card { width: min(360px, 100%); background: #121726; border: 1px solid var(--line); border-radius: 22px; padding: 24px 22px 22px; text-align: center; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+  .logo { font-size: 30px; font-weight: 900; letter-spacing: -0.02em; margin: 2px 0 2px;
+    background: linear-gradient(90deg, #a3e635, #34d399, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .card p { margin: 6px 0 16px; color: #94a3b8; font-size: 13.5px; }
+  .card input { width: 100%; box-sizing: border-box; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); background: #0b0f1b; color: #fff;
+    font: 600 17px inherit; text-align: center; outline: none; }
+  .card input:focus { border-color: var(--lime); }
+  .go { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #a3e635, #22c55e); color: #052e16; font-weight: 800; font-size: 16px; }
+  .go:active { transform: scale(0.98); }
+  .alt { margin-top: 10px; border: 0; background: none; color: #94a3b8; font-size: 13px; }
+  .err { margin-top: 10px; color: #f87171; font-size: 13px; }
+  .qr { width: 188px; height: 188px; margin: 6px auto 12px; background: #fff; border-radius: 16px; padding: 10px; box-sizing: border-box; }
+  .qr img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+  .addr { font: 600 14px ui-monospace, Menlo, monospace; color: #e2e8f0; word-break: break-all; }
+  .pin { display: flex; justify-content: center; gap: 5px; margin: 10px 0 4px; }
+  .pin span { width: 30px; height: 40px; border-radius: 9px; background: rgba(163, 230, 53, 0.12); color: var(--lime); display: grid; place-items: center; font: 800 22px ui-monospace, Menlo, monospace; }
+  .who { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .who span { padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); font-size: 12px; }
+  .big { font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; margin: 4px 0; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud stats" id="stats" hidden>
+  <div class="score"><small>长度</small><strong id="len">0</strong></div>
+  <canvas id="mini"></canvas>
+</div>
+<div class="hud board" id="board" hidden></div>
+<div class="hud feed" id="feed"></div>
+<button class="boost" id="boost" hidden>加速</button>
+<button class="invite" id="invite" hidden><i></i><span>邀请朋友</span></button>
+
+<div class="sheet" id="sheet"><div class="card" id="card"></div></div>
+
+<script>
+const host = location.protocol === 'aether-app:';
+document.body.classList.toggle('host', host);
+const TAU = Math.PI * 2;
+const TICK = 50;          // 主机每 50ms 算一步、广播一次
+const R = 1600;           // 场地半径
+const SPACING = 10;       // 身体节点间距
+const FOOD_N = 450;
+const BOT_TARGET = 8;     // 真人不够时用 AI 蛇补到这个数
+const BOT_NAMES = ['小青', '阿绿', '橙子', '蓝莓', '可可', '毛毛', '豆豆', '球球', '闪电', '布丁', '芒果', '饭团'];
+const HUES = [0, 24, 45, 85, 140, 170, 195, 220, 265, 290, 320, 340];
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => { const e = Object.assign(document.createElement(tag), attrs); e.append(...kids.flat()); return e; };
+const radius = (mass) => 9 + Math.min(16, Math.sqrt(mass) * 0.9);
+const segments = (mass) => Math.min(600, Math.floor(12 + mass));
+const myName = () => (localStorage.getItem('snake.name') || '').trim();
+
+// ============ 渲染（主机和客人共用：都只看广播出来的局面） ============
+
+const view = { me: null, prev: null, cur: null, curAt: 0, names: new Map(), food: new Map(), dead: false };
+
+function onSnap(s) {
+  view.prev = view.cur;
+  view.cur = { k: s.k, snakes: new Map(s.sn.map((a) => [a[0], a])) };
+  view.curAt = performance.now();
+  for (const f of s.fa || []) view.food.set(f[0], f);
+  for (const id of s.fe || []) view.food.delete(id);
+  for (const e of s.ev || []) feed(e);
+}
+
+function setRoster(list) { view.names = new Map(list.map(([id, name]) => [id, name])); }
+
+function feed([kind, a, b]) {
+  const text = kind === 'kill' ? `${a} 撞死了 ${b}` : kind === 'wall' ? `${a} 撞墙了` : kind === 'join' ? `${a} 加入了` : `${a} 离开了`;
+  const box = $('feed');
+  box.append(el('div', { textContent: text }));
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => box.firstChild?.remove(), 3300);
+}
+
+const cv = $('game');
+const ctx = cv.getContext('2d');
+const mini = $('mini');
+const mctx = mini.getContext('2d');
+let W = 0, H = 0, dpr = 1;
+const cam = { x: 0, y: 0, zoom: 1 };
+
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  mini.width = 96 * dpr; mini.height = 96 * dpr;
+}
+addEventListener('resize', resize);
+resize();
+
+// 某条蛇这一帧的位置：在上一次和这一次广播之间插值
+function points(id, alpha) {
+  const c = view.cur.snakes.get(id)[4];
+  const p = view.prev?.snakes.get(id)?.[4];
+  if (!p) return c;
+  const out = new Array(c.length);
+  for (let i = 0; i < c.length; i++) out[i] = i < p.length ? p[i] + (c[i] - p[i]) * alpha : c[i];
+  return out;
+}
+
+const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#05070d';
+  ctx.fillRect(0, 0, W, H);
+  if (!view.cur) return;
+  const alpha = Math.min(1, (now - view.curAt) / TICK);
+  const pts = new Map();
+  for (const id of view.cur.snakes.keys()) pts.set(id, points(id, alpha));
+
+  const mine = view.me && view.cur.snakes.get(view.me);
+  const leader = [...view.cur.snakes.values()].sort((a, b) => b[2] - a[2])[0];
+  const focus = mine || leader;
+  if (focus) {
+    const p = pts.get(focus[0]);
+    cam.x = p[0]; cam.y = p[1];
+  }
+  const base = Math.min(W, H) / (W < 700 ? 620 : 860);
+  const zoom = base * Math.max(0.5, 1 - (mine ? mine[2] : 0) / 1100);
+  cam.zoom += (zoom - cam.zoom) * 0.05;
+  const z = cam.zoom;
+  ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * (W / 2 - cam.x * z), dpr * (H / 2 - cam.y * z));
+  const vx0 = cam.x - W / 2 / z, vx1 = cam.x + W / 2 / z, vy0 = cam.y - H / 2 / z, vy1 = cam.y + H / 2 / z;
+
+  // 场地：外面暗红，里面深蓝加网格
+  ctx.fillStyle = '#16080d';
+  ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU);
+  ctx.fillStyle = '#0b1020'; ctx.fill(); ctx.clip();
+  ctx.strokeStyle = 'rgba(148,163,184,0.07)'; ctx.lineWidth = 1.5 / z;
+  ctx.beginPath();
+  const g = 64;
+  for (let x = Math.floor(vx0 / g) * g; x < vx1; x += g) { ctx.moveTo(x, vy0); ctx.lineTo(x, vy1); }
+  for (let y = Math.floor(vy0 / g) * g; y < vy1; y += g) { ctx.moveTo(vx0, y); ctx.lineTo(vx1, y); }
+  ctx.stroke();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU);
+  ctx.strokeStyle = 'rgba(248,113,113,0.75)'; ctx.lineWidth = 6; ctx.stroke();
+
+  // 食物
+  const pad = 30;
+  for (const [id, x, y, v, hue] of view.food.values()) {
+    if (x < vx0 - pad || x > vx1 + pad || y < vy0 - pad || y > vy1 + pad) continue;
+    const r = 3 + v * 1.7;
+    const pulse = 1 + 0.25 * Math.sin(now / 260 + id);
+    ctx.fillStyle = hsl(hue, 95, 60, 0.18);
+    ctx.beginPath(); ctx.arc(x, y, r * 2.2 * pulse, 0, TAU); ctx.fill();
+    ctx.fillStyle = hsl(hue, 95, 66);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  }
+
+  // 蛇：我的画在最上面
+  const order = [...view.cur.snakes.values()].sort((a, b) => (a[0] === view.me) - (b[0] === view.me) || a[2] - b[2]);
+  for (const s of order) drawSnake(s, pts.get(s[0]), z, vx0 - 60, vx1 + 60, vy0 - 60, vy1 + 60);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  hud(now, pts);
+}
+
+function drawSnake([id, hue, mass, boost], p, z, x0, x1, y0, y1) {
+  const r = radius(mass);
+  const n = p.length / 2;
+  // 整条都在屏幕外就不画
+  let visible = false;
+  for (let i = 0; i < p.length; i += 8) if (p[i] > x0 && p[i] < x1 && p[i + 1] > y0 && p[i + 1] < y1) { visible = true; break; }
+  if (!visible) return;
+  const c1 = hsl(hue, 85, 58), c2 = hsl(hue, 80, 46);
+  if (boost) { ctx.shadowColor = hsl(hue, 100, 60); ctx.shadowBlur = 24; }
+  // 从尾到头画圆：两个节点之间补一个，三节一换颜色
+  for (let i = n - 1; i >= 0; i--) {
+    const x = p[i * 2], y = p[i * 2 + 1];
+    ctx.fillStyle = Math.floor(i / 2) % 2 ? c2 : c1;
+    if (i < n - 1) {
+      ctx.beginPath(); ctx.arc((x + p[i * 2 + 2]) / 2, (y + p[i * 2 + 3]) / 2, r, 0, TAU); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  // 头：眼睛朝前进方向
+  const hx = p[0], hy = p[1];
+  const a = n > 1 ? Math.atan2(hy - p[3], hx - p[2]) : 0;
+  for (const side of [-1, 1]) {
+    const ex = hx + Math.cos(a) * r * 0.35 + Math.cos(a + Math.PI / 2) * r * 0.48 * side;
+    const ey = hy + Math.sin(a) * r * 0.35 + Math.sin(a + Math.PI / 2) * r * 0.48 * side;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(ex, ey, r * 0.36, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#0b1020';
+    ctx.beginPath(); ctx.arc(ex + Math.cos(a) * r * 0.14, ey + Math.sin(a) * r * 0.14, r * 0.19, 0, TAU); ctx.fill();
+  }
+  const name = view.names.get(id);
+  if (name) {
+    ctx.font = `700 ${13 / z}px -apple-system, "PingFang SC", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = id === view.me ? '#ecfccb' : 'rgba(226,232,240,0.85)';
+    ctx.fillText(name, hx, hy - r - 8 / z);
+  }
+}
+
+let lastBoard = '';
+function hud(now, pts) {
+  const snakes = [...view.cur.snakes.values()].sort((a, b) => b[2] - a[2]);
+  const mine = view.cur.snakes.get(view.me);
+  $('len').textContent = mine ? segments(mine[2]) : '—';
+  // 排行榜（变了才重建）
+  const rows = snakes.slice(0, 8).map((s, i) => [i + 1, s[0], s[1], Math.floor(segments(s[2]))]);
+  const rank = mine ? snakes.indexOf(mine) + 1 : 0;
+  if (mine && rank > 8) rows.push([rank, mine[0], mine[1], segments(mine[2])]);
+  const key = JSON.stringify(rows) + [...view.names.values()].join();
+  if (key !== lastBoard) {
+    lastBoard = key;
+    $('board').replaceChildren(el('h3', { textContent: `排行榜 · ${snakes.length} 条蛇` }),
+      ...rows.map(([n, id, hue, len]) => el('div', { className: `r${id === view.me ? ' me' : ''}` },
+        el('b', { textContent: n }), el('i', { style: `background:${hsl(hue, 85, 58)}` }),
+        el('span', { textContent: view.names.get(id) || '…' }), el('em', { textContent: len }))));
+  }
+  // 小地图
+  const m = 96 * dpr, s = m / (R * 2.1);
+  mctx.setTransform(1, 0, 0, 1, 0, 0);
+  mctx.clearRect(0, 0, m, m);
+  mctx.fillStyle = 'rgba(16,20,34,0.78)';
+  mctx.beginPath(); mctx.arc(m / 2, m / 2, m / 2, 0, TAU); mctx.fill();
+  mctx.strokeStyle = 'rgba(248,113,113,0.6)'; mctx.lineWidth = 1.5 * dpr;
+  mctx.beginPath(); mctx.arc(m / 2, m / 2, R * s, 0, TAU); mctx.stroke();
+  for (const sn of snakes) {
+    const p = pts.get(sn[0]);
+    const me = sn[0] === view.me;
+    mctx.fillStyle = me ? '#ecfccb' : hsl(sn[1], 85, 60, 0.9);
+    mctx.beginPath(); mctx.arc(m / 2 + p[0] * s, m / 2 + p[1] * s, (me ? 3.2 : 2) * dpr, 0, TAU); mctx.fill();
+  }
+}
+
+requestAnimationFrame(frame);
+
+// ============ 操作 ============
+
+const input = { x: 0, y: 0, active: false, boost: false, keyBoost: false, sentA: null, sentB: null, sentAt: 0 };
+let steerId = null;
+cv.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse') { if (e.button === 0) input.boost = true; }
+  else if (steerId === null) steerId = e.pointerId;
+  if (e.pointerType === 'mouse' || e.pointerId === steerId) { input.x = e.clientX; input.y = e.clientY; input.active = true; }
+});
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse' || e.pointerId === steerId) { input.x = e.clientX; input.y = e.clientY; input.active = true; }
+});
+addEventListener('pointerup', (e) => {
+  if (e.pointerType === 'mouse') input.boost = false;
+  if (e.pointerId === steerId) steerId = null;
+});
+addEventListener('pointercancel', (e) => { if (e.pointerId === steerId) steerId = null; });
+addEventListener('keydown', (e) => { if (e.code === 'Space') { input.keyBoost = true; e.preventDefault(); } });
+addEventListener('keyup', (e) => { if (e.code === 'Space') input.keyBoost = false; });
+const boostBtn = $('boost');
+boostBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); boostBtn.setPointerCapture(e.pointerId); boostBtn.classList.add('on'); input.boost = true; });
+const boostOff = () => { boostBtn.classList.remove('on'); input.boost = false; };
+boostBtn.addEventListener('pointerup', boostOff);
+boostBtn.addEventListener('pointercancel', boostOff);
+if (matchMedia('(pointer: coarse)').matches) boostBtn.hidden = false;
+
+// 方向 = 屏幕中心（我的蛇头）指向手指 / 鼠标；变了才上报，最多每 50ms 一次
+setInterval(() => {
+  if (!input.active || !view.me) return;
+  const a = Math.round(Math.atan2(input.y - H / 2, input.x - W / 2) * 1000) / 1000;
+  const b = input.boost || input.keyBoost;
+  const now = performance.now();
+  if ((input.sentA !== null && Math.abs(a - input.sentA) < 0.02 && b === input.sentB) || now - input.sentAt < 45) return;
+  input.sentA = a; input.sentB = b; input.sentAt = now;
+  steer(a, b);
+}, 25);
+
+// ============ 面板 ============
+
+function sheet(...children) {
+  $('sheet').hidden = !children.length;
+  $('card').replaceChildren(...children);
+}
+
+function nameInput() {
+  const i = el('input', { placeholder: '你的名字', maxLength: 12, value: myName() });
+  i.addEventListener('keydown', (e) => e.stopPropagation());
+  return i;
+}
+
+function showDead(by, len) {
+  view.dead = true;
+  invite = null;
+  sheet(el('div', { className: 'logo', textContent: by ? `被 ${by} 撞了` : '撞墙了' }),
+    el('div', { className: 'big', textContent: len }), el('p', { textContent: '这一局的最大长度' }),
+    el('button', { className: 'go', textContent: '再来一条', onclick: () => { view.dead = false; sheet(); respawn(); } }));
+}
+
+// ============ 客人：浏览器连到主机 ============
+
+let ws = null;
+let steer = () => {};
+let respawn = () => {};
+
+function guestStart() {
+  const name = nameInput();
+  const go = () => {
+    const n = name.value.trim() || '无名蛇';
+    localStorage.setItem('snake.name', n);
+    sheet();
+    connect(n);
+  };
+  name.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+  sheet(el('div', { className: 'logo', textContent: '多人贪吃蛇' }),
+    el('p', { textContent: '吃光点变长，用头去拦别人，自己的头别撞上别人的身体。' }),
+    name, el('button', { className: 'go', textContent: '加入游戏', onclick: go }),
+    el('p', { style: 'margin:12px 0 0;font-size:12px', textContent: matchMedia('(pointer: coarse)').matches ? '手指拖向哪里蛇就往哪里游，按住左下角加速' : '鼠标指向哪里蛇就往哪里游，按住鼠标或空格加速' }));
+}
+
+function connect(name) {
+  ws = new WebSocket(`ws://${location.host}/__aether/ws`);
+  const send = (m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
+  steer = (a, b) => send({ t: 'in', a, b: b ? 1 : 0 });
+  respawn = () => send({ t: 'respawn' });
+  ws.onopen = () => send({ t: 'join', name });
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.t === 's') onSnap(m);
+    else if (m.t === 'food') view.food = new Map(m.all.map((f) => [f[0], f]));
+    else if (m.t === 'roster') setRoster(m.p);
+    else if (m.t === 'welcome') { view.me = m.you; $('stats').hidden = false; $('board').hidden = false; }
+    else if (m.t === 'dead') showDead(m.by, m.len);
+  };
+  ws.onclose = async () => {
+    view.cur = null;
+    // 配对失效（手机重开了 Aether）：刷新回到配对页
+    const r = await fetch('/__aether/files/').catch(() => null);
+    if (r?.status === 401) return location.reload();
+    sheet(el('div', { className: 'logo', textContent: '连接断了' }),
+      el('p', { textContent: r ? '主机重新开局了，正在重新加入…' : '手机上的 Aether 要开着这个游戏，并且在前台。正在重连…' }));
+    setTimeout(() => connect(name), 1500);
+  };
+}
+
+// ============ 主机：手机上的 Aether 跑整个游戏 ============
+
+const sim = { snakes: new Map(), food: new Map(), players: new Map(), nextFood: 1, tick: 0, fa: [], fe: [], ev: [], grid: new Map(), botNo: 0 };
+const send = (to, m) => aether.lan.send({ to, data: JSON.stringify(m) }).catch(() => {});
+let invite = null;
+
+function randomIn(maxR) {
+  const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * maxR;
+  return [Math.cos(a) * d, Math.sin(a) * d];
+}
+
+function addFood(x, y, v, hue) {
+  const f = [sim.nextFood++, Math.round(x), Math.round(y), v, hue];
+  sim.food.set(f[0], f);
+  sim.fa.push(f);
+}
+
+function spawn(id) {
+  const pl = sim.players.get(id);
+  let best = null, bestD = -1;
+  // 找个离别的蛇头远一点的地方出生
+  for (let t = 0; t < 16; t++) {
+    const p = randomIn(R * 0.7);
+    let d = Infinity;
+    for (const s of sim.snakes.values()) d = Math.min(d, Math.hypot(s.pts[0].x - p[0], s.pts[0].y - p[1]));
+    if (d > bestD) { bestD = d; best = p; }
+  }
+  // 大致朝场地中间出发，刚出生不会马上撞墙
+  const ang = Math.atan2(-best[1], -best[0]) + (Math.random() - 0.5) * 1.6;
+  const mass = 10;
+  const pts = [];
+  for (let i = 0; i < segments(mass); i++) pts.push({ x: best[0] - Math.cos(ang) * i * SPACING, y: best[1] - Math.sin(ang) * i * SPACING });
+  sim.snakes.set(id, { id, hue: pl.hue, ang, target: ang, boost: false, mass, pts, best: mass, bot: pl.bot, boostUntil: 0, dropAt: 0, turn: 1 });
+}
+
+function roster() {
+  const p = [...sim.players].map(([id, pl]) => [id, pl.name, pl.hue]);
+  setRoster(p);
+  send(undefined, { t: 'roster', p });
+  if (invite) invite();
+}
+
+function addPlayer(id, name, bot) {
+  const used = new Set([...sim.players.values()].map((p) => p.hue));
+  const hue = HUES.find((h) => !used.has(h)) ?? Math.floor(Math.random() * 360);
+  sim.players.set(id, { name, hue, bot });
+  spawn(id);
+}
+
+function kill(s, by, quiet) {
+  sim.snakes.delete(s.id);
+  const step = 2;
+  const v = Math.max(1, Math.min(4, Math.round((s.mass * 0.7) / (s.pts.length / step))));
+  for (let i = 0; i < s.pts.length; i += step) {
+    addFood(s.pts[i].x + (Math.random() - 0.5) * 12, s.pts[i].y + (Math.random() - 0.5) * 12, v, s.hue);
+  }
+  const name = sim.players.get(s.id)?.name || '';
+  if (quiet) { if (s.bot) sim.players.delete(s.id), roster(); return; }
+  sim.ev.push(by ? ['kill', sim.players.get(by)?.name || '', name] : ['wall', name]);
+  const len = segments(s.best);
+  const killer = by ? sim.players.get(by)?.name : null;
+  if (s.id === 'host') showDead(killer, len);
+  else if (!s.bot) send(s.id, { t: 'dead', by: killer, len });
+  if (s.bot) sim.players.delete(s.id), roster();
+}
+
+const cellOf = (x, y) => `${Math.floor(x / 64)},${Math.floor(y / 64)}`;
+function near(x, y, fn) {
+  const cx = Math.floor(x / 64), cy = Math.floor(y / 64);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const list = sim.grid.get(`${cx + i},${cy + j}`);
+    if (list) for (const hit of list) if (fn(hit)) return true;
+  }
+  return false;
+}
+
+function think(s) {
+  const h = s.pts[0];
+  if (Math.hypot(h.x, h.y) > R - 260) { s.target = Math.atan2(-h.y, -h.x); return; }
+  // 前方有别人的身体就拐开
+  for (const d of [30, 70, 120]) {
+    const px = h.x + Math.cos(s.ang) * d, py = h.y + Math.sin(s.ang) * d;
+    if (near(px, py, ([o, i]) => o !== s && Math.hypot(o.pts[i].x - px, o.pts[i].y - py) < radius(o.mass) + radius(s.mass) + 8)) {
+      if (Math.random() < 0.02) s.turn = -s.turn;
+      s.target = s.ang + s.turn * 1.5;
+      s.boostUntil = 0;
+      return;
+    }
+  }
+  if (sim.tick % 5 === 0) {
+    let best = null, score = 0;
+    for (const f of sim.food.values()) {
+      const d = Math.hypot(f[1] - h.x, f[2] - h.y);
+      if (d < 420 && f[3] / (d + 40) > score) { score = f[3] / (d + 40); best = f; }
+    }
+    if (best) s.target = Math.atan2(best[2] - h.y, best[1] - h.x);
+    else if (Math.random() < 0.1) s.target = s.ang + (Math.random() - 0.5) * 1.6;
+    if (s.mass > 40 && Math.random() < 0.01) s.boostUntil = sim.tick + 25;
+  }
+  s.boost = sim.tick < s.boostUntil;
+}
+
+function step() {
+  sim.tick++;
+  for (const s of sim.snakes.values()) if (s.bot) think(s);
+
+  // 移动：头往前，身体每节拉着前一节保持间距
+  for (const s of sim.snakes.values()) {
+    const boosting = s.boost && s.mass > 6;
+    const turn = boosting ? 0.11 : 0.16;
+    let d = ((s.target - s.ang) % TAU + TAU * 1.5) % TAU - Math.PI;
+    s.ang += Math.max(-turn, Math.min(turn, d));
+    const speed = boosting ? 13 : 7;
+    const head = s.pts[0];
+    head.x += Math.cos(s.ang) * speed;
+    head.y += Math.sin(s.ang) * speed;
+    for (let i = 1; i < s.pts.length; i++) {
+      const a = s.pts[i - 1], b = s.pts[i];
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+      if (len > SPACING) { b.x = a.x + dx / len * SPACING; b.y = a.y + dy / len * SPACING; }
+    }
+    if (boosting) {
+      s.mass -= 0.22;
+      if (sim.tick >= s.dropAt) { const t = s.pts[s.pts.length - 1]; addFood(t.x, t.y, 1, s.hue); s.dropAt = sim.tick + 4; }
+    }
+    const want = segments(s.mass);
+    while (s.pts.length < want) s.pts.push({ ...s.pts[s.pts.length - 1] });
+    while (s.pts.length > want) s.pts.pop();
+  }
+
+  // 身体放进网格，查碰撞用
+  sim.grid = new Map();
+  for (const s of sim.snakes.values()) {
+    for (let i = 0; i < s.pts.length; i++) {
+      const key = cellOf(s.pts[i].x, s.pts[i].y);
+      let list = sim.grid.get(key);
+      if (!list) sim.grid.set(key, list = []);
+      list.push([s, i]);
+    }
+  }
+
+  const dead = [];
+  for (const s of sim.snakes.values()) {
+    const h = s.pts[0], r = radius(s.mass);
+    // 吃
+    for (const f of sim.food.values()) {
+      const dx = f[1] - h.x, dy = f[2] - h.y;
+      if (dx * dx + dy * dy < (r + 10) * (r + 10)) {
+        sim.food.delete(f[0]); sim.fe.push(f[0]);
+        s.mass += f[3]; s.best = Math.max(s.best, s.mass);
+      }
+    }
+    // 撞墙、撞别人
+    if (Math.hypot(h.x, h.y) > R - r) { dead.push([s, null]); continue; }
+    let by = null;
+    near(h.x, h.y, ([o, i]) => {
+      if (o === s) return false;
+      const p = o.pts[i];
+      if (Math.hypot(p.x - h.x, p.y - h.y) < (r + radius(o.mass)) * 0.8) { by = o.id; return true; }
+      return false;
+    });
+    if (by) dead.push([s, by]);
+  }
+  for (const [s, by] of dead) if (sim.snakes.has(s.id)) kill(s, by);
+
+  while (sim.food.size < FOOD_N) { const [x, y] = randomIn(R - 40); addFood(x, y, 1 + Math.floor(Math.random() * 3), HUES[Math.floor(Math.random() * HUES.length)]); }
+  // 真人不够就补 AI 蛇
+  const humans = [...sim.players.values()].filter((p) => !p.bot).length;
+  const bots = [...sim.players.values()].filter((p) => p.bot).length;
+  if (humans + bots < BOT_TARGET && sim.tick % 40 === 0) { addPlayer(`b${++sim.botNo}`, BOT_NAMES[sim.botNo % BOT_NAMES.length], true); roster(); }
+  if (humans + bots > BOT_TARGET && bots) {
+    const id = [...sim.players].find(([, p]) => p.bot)?.[0];
+    const s = sim.snakes.get(id);
+    if (s) kill(s, null, true); else { sim.players.delete(id); roster(); }
+  }
+
+  // 广播：每条蛇隔一个节点发一个，坐标取整
+  const sn = [];
+  for (const s of sim.snakes.values()) {
+    const flat = [];
+    for (let i = 0; i < s.pts.length; i += 2) flat.push(Math.round(s.pts[i].x), Math.round(s.pts[i].y));
+    sn.push([s.id, s.hue, Math.round(s.mass * 10) / 10, s.boost && s.mass > 6 ? 1 : 0, flat]);
+  }
+  const snap = { t: 's', k: sim.tick, sn, fa: sim.fa, fe: sim.fe, ev: sim.ev };
+  sim.fa = []; sim.fe = []; sim.ev = [];
+  if ([...sim.players.values()].some((p) => p.sock)) aether.lan.send({ data: JSON.stringify(snap) }).catch(() => {});
+  onSnap(snap);
+}
+
+function onGuest(id, m) {
+  if (m.t === 'join') {
+    const name = String(m.name || '').trim().slice(0, 12) || '无名蛇';
+    addPlayer(id, name, false);
+    sim.players.get(id).sock = true;
+    send(id, { t: 'welcome', you: id });
+    send(id, { t: 'food', all: [...sim.food.values()] });
+    sim.ev.push(['join', name]);
+    roster();
+  } else if (m.t === 'in') {
+    const s = sim.snakes.get(id);
+    if (s && Number.isFinite(m.a)) { s.target = m.a; s.boost = !!m.b; }
+  } else if (m.t === 'respawn') {
+    if (sim.players.has(id) && !sim.snakes.has(id)) spawn(id);
+  }
+}
+
+function inviteSheet(status) {
+  const urls = (status.urls || []).slice().sort((a, b) => (b.label === 'Wi-Fi') - (a.label === 'Wi-Fi'));
+  const url = urls[0];
+  invite = () => {
+    const people = [...sim.players.values()].filter((p) => !p.bot);
+    sheet(el('div', { className: 'logo', textContent: '邀请朋友' }),
+      url ? [el('div', { className: 'qr' }, el('img', { src: url.qr })),
+        el('div', { className: 'addr', textContent: url.url.replace(/^http:\/\//, '').replace(/\/$/, '') }),
+        el('div', { className: 'pin' }, [...status.pin].map((d) => el('span', { textContent: d }))),
+        el('p', { style: 'margin:6px 0 0', textContent: '同一个 Wi-Fi 下，用手机相机扫码，或者在电脑浏览器输入地址和配对码' })]
+        : el('p', { textContent: '手机没有连上 Wi-Fi 或个人热点' }),
+      el('div', { className: 'who' }, people.map((p) => el('span', { textContent: p.name }))),
+      el('button', { className: 'go', textContent: '回到游戏', onclick: () => { invite = null; sheet(); } }));
+  };
+  invite();
+}
+
+async function hostStart() {
+  const name = nameInput();
+  const err = el('div', { className: 'err', hidden: true });
+  const go = async () => {
+    const n = name.value.trim() || '房主';
+    localStorage.setItem('snake.name', n);
+    let status = null;
+    try {
+      status = await aether.lan.start({ qr: true });
+      // 页面刷新过：旧连接上的客人在旧的局面里，断开让他们重新加入
+      await aether.lan.close();
+    } catch (e) {
+      if (e.message !== '用户没有同意') { err.hidden = false; err.textContent = `没能开放到局域网：${e.message}。先和 AI 蛇玩。`; }
+    }
+    sim.players.set('host', { name: n, hue: 85, bot: false });
+    spawn('host');
+    view.me = 'host';
+    steer = (a, b) => { const s = sim.snakes.get('host'); if (s) { s.target = a; s.boost = b; } };
+    respawn = () => { if (!sim.snakes.has('host')) spawn('host'); };
+    roster();
+    setInterval(step, TICK);
+    $('stats').hidden = false;
+    $('board').hidden = false;
+    if (status?.running) {
+      $('invite').hidden = false;
+      $('invite').onclick = async () => inviteSheet(await aether.lan.status({ qr: true }));
+      inviteSheet(status);
+    } else sheet();
+  };
+  name.addEventListener('keydown', (e) => e.key === 'Enter' && go());
+  sheet(el('div', { className: 'logo', textContent: '多人贪吃蛇' }),
+    el('p', { textContent: '这台手机当主机。朋友在同一个 Wi-Fi 下用浏览器扫码加入，人不够有 AI 蛇陪玩。' }),
+    name, el('button', { className: 'go', textContent: '开房间', onclick: go }), err);
+}
+
+if (host) {
+  addEventListener('aetherlan', (e) => {
+    const d = e.detail || {};
+    if (d.type === 'ws.message') { try { onGuest(d.id, JSON.parse(d.data)); } catch {} }
+    else if (d.type === 'ws.close' && sim.players.has(d.id)) {
+      const name = sim.players.get(d.id).name;
+      const s = sim.snakes.get(d.id);
+      if (s) kill(s, null, true);
+      sim.players.delete(d.id);
+      sim.ev.push(['leave', name]);
+      roster();
+    }
+  });
+  hostStart();
+} else {
+  guestStart();
+}
+</script>
+</body>
+</html>

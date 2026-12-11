@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>能力控制台</title>
+<link rel="stylesheet" href="_aether/ui.css">
+<script src="_aether/kit.js"></script>
+<style>
+  .hero-icon { background: linear-gradient(160deg, #4a4a5c, #15151c); }
+  .quick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .quick .card { padding: 12px; cursor: pointer; }
+  .quick .card:active { transform: scale(0.98); }
+  .quick b { display: block; font-size: 14.5px; }
+  .quick span { font-size: 12px; color: var(--text-2); }
+  .ns { margin-top: 18px; }
+  .method summary { list-style: none; padding: 12px 14px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .method summary::-webkit-details-marker { display: none; }
+  .method[open] summary { border-bottom: 0.5px solid var(--line); }
+  .method .body { padding: 12px 14px 14px; }
+  .method + .method { border-top: 0.5px solid var(--line); }
+  .name { font-family: var(--mono); font-size: 13.5px; font-weight: 600; }
+  .lock { opacity: 0.5; }
+  .params { margin: 0 0 10px; padding: 0; list-style: none; font-size: 12.5px; }
+  .params li { padding: 3px 0; color: var(--text-2); }
+  .params code { color: var(--text); font-family: var(--mono); }
+  .result { margin-top: 10px; }
+  .result img { width: 100%; border-radius: 10px; display: block; border: 0.5px solid var(--line); }
+  #out .card { margin-top: 10px; }
+  .el { display: flex; gap: 8px; padding: 7px 0; font-size: 13px; align-items: baseline; }
+  .el + .el { border-top: 0.5px solid var(--line); }
+  .el .ref { font-family: var(--mono); color: var(--text-3); width: 34px; flex: none; }
+  .el .role { flex: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="hero-icon">⌘</div>
+    <div class="grow">
+      <h1>能力控制台</h1>
+      <p id="sys">浏览器开放给小应用和 Agent 的全部能力</p>
+    </div>
+  </div>
+
+  <div class="quick">
+    <div class="card" data-go="snapshot"><b>看当前网页</b><span>结构快照：可点击的元素</span></div>
+    <div class="card" data-go="tabs"><b>所有标签页</b><span>tabs.list</span></div>
+    <div class="card" data-go="history"><b>最近浏览</b><span>history.list</span></div>
+    <div class="card" data-go="settings"><b>浏览器设置</b><span>settings.list</span></div>
+  </div>
+  <div id="out"></div>
+
+  <h2 class="section">全部能力</h2>
+  <input type="search" id="filter" placeholder="搜索方法，如 page、history" style="background:var(--surface)">
+  <div id="methods"></div>
+</div>
+
+<script>
+const { h, fmt, toast, json } = kit;
+const $ = (s) => document.querySelector(s);
+
+// 参数模板：必填的给示例值，选填的不写
+const EXAMPLES = {
+  key: 'demo', value: 'hello', url: 'https://news.ycombinator.com', text: 'new', selector: 'a', query: '',
+  limit: 20, script: 'return document.title', policy: 'popups', host: 'example.com', enabled: true,
+  id: 'my-app', name: '我的小应用', html: '<h1>Hello Aether</h1>', title: '提示', ids: [],
+  steps: [{ do: 'waitFor', text: 'Hacker News' }, { do: 'click', text: 'new' }, { do: 'screenshot' }],
+};
+const template = (m) => {
+  const o = {};
+  for (const p of m.params) if (p.required) o[p.name] = EXAMPLES[p.name] ?? '';
+  if (m.name === 'test.run') o.url = 'https://news.ycombinator.com';
+  return json(o);
+};
+
+function renderResult(box, value, ms) {
+  box.replaceChildren();
+  if (typeof value === 'string' && value.startsWith('data:image')) {
+    box.append(h('img', { src: value }));
+  } else {
+    if (value && value.steps) for (const s of value.steps) if (s.screenshot) s.screenshot = '(截图已省略)';
+    box.append(h('pre', { class: 'code' }, json(value)));
+  }
+  box.prepend(h('div', { class: 'row small muted', style: { marginBottom: '6px' } }, h('span', { class: 'badge ok' }, '成功'), `${ms} ms`));
+}
+function renderError(box, e) {
+  box.replaceChildren(h('pre', { class: 'code', style: { color: 'var(--red)' } }, e.message));
+}
+
+async function run(name, params, box) {
+  const t0 = performance.now();
+  box.replaceChildren(h('div', { class: 'row muted small' }, h('span', { class: 'spin' }), `调用 ${name}…`));
+  try {
+    const value = await aether.call(name, params);
+    renderResult(box, value, Math.round(performance.now() - t0));
+    return value;
+  } catch (e) {
+    renderError(box, e);
+  }
+}
+
+async function loadMethods() {
+  const methods = await aether.describe();
+  const groups = {};
+  for (const m of methods) (groups[m.name.split('.')[0]] ||= []).push(m);
+  const root = $('#methods');
+  root.replaceChildren();
+  for (const [ns, list] of Object.entries(groups)) {
+    const section = h('div', { class: 'ns', 'data-ns': ns },
+      h('h2', { class: 'section' }, ns),
+      h('div', { class: 'list' }, list.map((m) => {
+        const editor = h('textarea', { rows: Math.min(10, template(m).split('\n').length + 1), spellcheck: 'false' }, template(m));
+        const out = h('div', { class: 'result' });
+        return h('details', { class: 'method', 'data-name': m.name },
+          h('summary', {},
+            h('span', { class: `name grow ellipsis ${m.granted ? '' : 'lock'}` }, m.name),
+            h('span', { class: `badge ${m.granted ? 'accent' : ''}` }, m.granted ? m.permission : '无权限')),
+          h('div', { class: 'body' },
+            h('p', { class: 'small muted', style: { margin: '0 0 8px' } }, m.summary),
+            m.params.length ? h('ul', { class: 'params' }, m.params.map((p) =>
+              h('li', {}, h('code', {}, p.name), ` ${p.type}${p.required ? '（必填）' : ''} — ${p.summary}`))) : null,
+            h('label', { class: 'field' }, h('span', {}, '参数（JSON）'), editor),
+            h('div', { class: 'row', style: { marginTop: '10px' } },
+              h('button', { class: 'btn primary small', onclick: () => {
+                let params;
+                try { params = JSON.parse(editor.value || '{}'); } catch (e) { return renderError(out, new Error('参数不是合法的 JSON：' + e.message)); }
+                run(m.name, params, out);
+              } }, '调用'),
+              h('span', { class: 'faint small' }, `aether.${m.name}(…)`)),
+            out));
+      })));
+    root.append(section);
+  }
+}
+
+$('#filter').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  for (const d of document.querySelectorAll('.method')) d.hidden = q && !d.dataset.name.includes(q);
+  for (const s of document.querySelectorAll('.ns')) s.hidden = ![...s.querySelectorAll('.method')].some((d) => !d.hidden);
+});
+
+// 快捷入口：直接把结果画成好读的样子
+const QUICK = {
+  async snapshot(box) {
+    const snap = await aether.page.snapshot({ limit: 60 });
+    box.append(h('div', { class: 'small muted' }, `${snap.title || snap.url} · 共 ${snap.total} 个可交互元素`),
+      h('div', { style: { marginTop: '6px' } }, snap.elements.map((e) =>
+        h('div', { class: 'el' }, h('span', { class: 'ref' }, `#${e.ref}`), h('span', { class: 'badge role' }, e.role),
+          h('span', { class: 'grow ellipsis' }, e.name || h('i', { class: 'faint' }, '（无名字）'))))));
+  },
+  async tabs(box) {
+    const tabs = await aether.tabs.list();
+    box.append(h('div', {}, tabs.map((t) => h('div', { class: 'el' },
+      h('span', { class: `badge ${t.selected ? 'accent' : ''} role` }, t.home ? '主页' : t.app ? '小应用' : '网页'),
+      h('span', { class: 'grow ellipsis' }, t.title)))));
+  },
+  async history(box) {
+    const list = await aether.history.list({ limit: 15 });
+    if (!list.length) return box.append(h('div', { class: 'faint small' }, '还没有浏览记录'));
+    box.append(h('div', {}, list.map((e) => h('div', { class: 'el' },
+      h('span', { class: 'faint role small' }, fmt.time(e.time)), h('span', { class: 'grow ellipsis' }, e.title)))));
+  },
+  async settings(box) {
+    const list = await aether.settings.list();
+    box.append(h('div', {}, list.map((s) => h('div', { class: 'el' },
+      h('span', { class: 'grow ellipsis' }, s.title), h('span', { class: 'mono faint' }, String(s.value))))));
+  },
+};
+for (const card of document.querySelectorAll('[data-go]')) {
+  card.addEventListener('click', async () => {
+    const box = h('div', { class: 'card' }, h('div', { class: 'row small muted' }, h('span', { class: 'spin' }), '读取中…'));
+    $('#out').replaceChildren(box);
+    try {
+      const body = h('div');
+      await QUICK[card.dataset.go](body);
+      box.replaceChildren(body);
+    } catch (e) {
+      box.replaceChildren(h('div', { style: { color: 'var(--red)' }, class: 'small' }, e.message));
+    }
+  });
+}
+
+(async () => {
+  if (!kit.requireAether()) return;
+  const info = await aether.system.info();
+  $('#sys').textContent = `Aether ${info.version} · ${info.system} · ${info.profile.name}`;
+  await loadMethods();
+})();
+</script>
+</body>
+</html>

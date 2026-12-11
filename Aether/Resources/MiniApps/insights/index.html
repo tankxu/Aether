@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>浏览足迹</title>
+<link rel="stylesheet" href="_aether/ui.css">
+<script src="_aether/kit.js"></script>
+<style>
+  :root { --bar: #4f6df5; --bar-hover: #3451d1; --grid: rgba(60, 60, 67, 0.10); }
+  @media (prefers-color-scheme: dark) { :root { --bar: #7b93ff; --bar-hover: #a3b4ff; --grid: rgba(255, 255, 255, 0.07); } }
+  .hero-icon { background: linear-gradient(160deg, #38bdf8, #4f46e5); }
+  .stats { display: flex; gap: 10px; }
+  .stats .card { flex: 1; padding: 12px 14px; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart .axis { fill: var(--text-3); font-size: 10.5px; }
+  .chart .bar { fill: var(--bar); }
+  .chart .hit:hover + .bar, .chart .bar.on { fill: var(--bar-hover); }
+  .tip {
+    position: absolute; pointer-events: none; background: var(--surface); color: var(--text); border-radius: 8px;
+    padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18); white-space: nowrap;
+    transform: translate(-50%, -100%); opacity: 0; transition: opacity .12s;
+  }
+  .tip b { font-variant-numeric: tabular-nums; }
+  .rank .item { gap: 10px; }
+  .rank .meter { height: 6px; border-radius: 3px; background: var(--bar); margin-top: 5px; min-width: 6px; }
+  .avatar { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; font-size: 14px; background: var(--bar); }
+  .count { font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="hero-icon">▦</div>
+    <div class="grow"><h1>浏览足迹</h1><p>只在本机读取浏览记录，不会上传</p></div>
+  </div>
+
+  <div class="seg" id="range">
+    <button data-days="7">7 天</button><button data-days="14">14 天</button><button data-days="30">30 天</button>
+  </div>
+
+  <div class="stats" style="margin-top:12px">
+    <div class="card stat"><div class="num" id="s-visits">–</div><div class="lbl">次访问</div></div>
+    <div class="card stat"><div class="num" id="s-sites">–</div><div class="lbl">个网站</div></div>
+    <div class="card stat"><div class="num" id="s-today">–</div><div class="lbl">今天</div></div>
+  </div>
+
+  <h2 class="section">每天访问</h2>
+  <div class="card chart" id="daily"></div>
+
+  <h2 class="section">一天中的时段</h2>
+  <div class="card chart" id="hourly"></div>
+
+  <h2 class="section">常去的网站</h2>
+  <div class="list rank" id="top"></div>
+
+  <h2 class="section">最近</h2>
+  <div class="list" id="recent"></div>
+</div>
+
+<script>
+const { h, fmt, toast } = kit;
+const $ = (s) => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); return el; };
+
+// 柱状图：细柱、顶端 4px 圆角、柱间 2px 留白、横向网格淡化，悬停 / 点按显示数值
+function barChart(root, data, { height = 150, label = (d) => d.label, tickEvery = 1, tickAt, tip }) {
+  root.replaceChildren();
+  const width = root.clientWidth - 28 || 320;
+  const pad = { top: 8, bottom: 20, left: 0, right: 0 };
+  const max = Math.max(1, ...data.map((d) => d.value));
+  const nice = Math.ceil(max / 4) * 4 || 4;
+  const plotH = height - pad.top - pad.bottom;
+  const step = width / data.length;
+  const barW = Math.max(3, Math.min(22, step - 2));
+  const s = svg('svg', { viewBox: `0 0 ${width} ${height}`, height, role: 'img' });
+  for (let i = 0; i <= 2; i++) {
+    const y = pad.top + plotH - (plotH * i) / 2;
+    s.append(svg('line', { x1: 0, x2: width, y1: y, y2: y, stroke: 'var(--grid)', 'stroke-width': 1 }));
+    if (i) { const t = svg('text', { x: width, y: y - 3, 'text-anchor': 'end', class: 'axis' }); t.textContent = Math.round((nice * i) / 2); s.append(t); }
+  }
+  const tipEl = h('div', { class: 'tip' });
+  data.forEach((d, i) => {
+    const x = i * step + (step - barW) / 2;
+    const bh = d.value ? Math.max(2, (d.value / nice) * plotH) : 0;
+    const y = pad.top + plotH - bh;
+    const r = Math.min(4, barW / 2, bh);
+    // 只有顶端圆角：底部贴着基线
+    const path = bh ? `M${x},${y + bh} V${y + r} Q${x},${y} ${x + r},${y} H${x + barW - r} Q${x + barW},${y} ${x + barW},${y + r} V${y + bh} Z` : '';
+    const hit = svg('rect', { x: i * step, y: pad.top, width: step, height: plotH, fill: 'transparent', class: 'hit' });
+    const bar = svg('path', { d: path, class: 'bar' });
+    const show = () => {
+      root.querySelectorAll('.bar.on').forEach((b) => b.classList.remove('on'));
+      bar.classList.add('on');
+      tipEl.innerHTML = tip(d);
+      tipEl.style.left = `${14 + x + barW / 2}px`;
+      tipEl.style.top = `${14 + Math.min(y, pad.top + plotH - 4) - 6}px`;
+      tipEl.style.opacity = 1;
+    };
+    hit.addEventListener('pointerenter', show);
+    hit.addEventListener('click', show);
+    s.append(hit, bar);
+    // 刻度从最后一根往前数，保证最新的一天总有标签、又不和前一个挤在一起
+    if (tickAt ? tickAt(i) : (data.length - 1 - i) % tickEvery === 0) {
+      const t = svg('text', { x: x + barW / 2, y: height - 4, 'text-anchor': 'middle', class: 'axis' });
+      t.textContent = label(d);
+      s.append(t);
+    }
+  });
+  s.addEventListener('pointerleave', () => { tipEl.style.opacity = 0; root.querySelectorAll('.bar.on').forEach((b) => b.classList.remove('on')); });
+  root.append(s, tipEl);
+}
+
+let history = [];
+let days = 14;
+
+function render() {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const since = start.getTime() - (days - 1) * 86400000;
+  const list = history.filter((e) => e.time >= since);
+
+  const hosts = new Map();
+  for (const e of list) { const host = fmt.host(e.url); const v = hosts.get(host) || { host, count: 0, last: e }; v.count++; hosts.set(host, v); }
+  $('#s-visits').textContent = fmt.num(list.length);
+  $('#s-sites').textContent = fmt.num(hosts.size);
+  $('#s-today').textContent = fmt.num(list.filter((e) => e.time >= start.getTime()).length);
+
+  const daily = Array.from({ length: days }, (_, i) => ({ t: since + i * 86400000, value: 0 }));
+  for (const e of list) daily[Math.min(days - 1, Math.floor((e.time - since) / 86400000))].value++;
+  barChart($('#daily'), daily, {
+    label: (d) => { const dt = new Date(d.t); return `${dt.getMonth() + 1}/${dt.getDate()}`; },
+    tickEvery: days > 14 ? 7 : days > 7 ? 3 : 1,
+    tip: (d) => `${fmt.date(d.t)} · <b>${d.value}</b> 次`,
+  });
+
+  const hourly = Array.from({ length: 24 }, (_, i) => ({ hour: i, value: 0 }));
+  for (const e of list) hourly[new Date(e.time).getHours()].value++;
+  barChart($('#hourly'), hourly, { height: 120, label: (d) => `${d.hour}时`, tickAt: (i) => i % 6 === 0, tip: (d) => `${d.hour}:00–${d.hour}:59 · <b>${d.value}</b> 次` });
+
+  const top = [...hosts.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+  const max = top[0]?.count || 1;
+  $('#top').replaceChildren(...(top.length ? top.map((s) => h('div', { class: 'item tap', onclick: () => open(s.last.url) },
+    h('div', { class: 'avatar' }, s.host[0].toUpperCase()),
+    h('div', { class: 'grow' },
+      h('div', { class: 'row between' }, h('span', { class: 'title ellipsis' }, s.host), h('span', { class: 'count' }, `${s.count} 次`)),
+      h('div', { class: 'meter', style: { width: `${(s.count / max) * 100}%` } })),
+    h('button', { class: 'btn small soft', onclick: (ev) => { ev.stopPropagation(); addToHome(s); } }, '收藏')))
+    : [h('div', { class: 'empty' }, '这段时间没有浏览记录')]));
+
+  $('#recent').replaceChildren(...list.slice(0, 12).map((e) => h('div', { class: 'item tap', onclick: () => open(e.url) },
+    h('div', { class: 'grow' }, h('div', { class: 'title ellipsis' }, e.title), h('div', { class: 'sub ellipsis' }, fmt.host(e.url))),
+    h('span', { class: 'faint small' }, fmt.ago(e.time)))));
+
+  for (const b of document.querySelectorAll('#range button')) b.classList.toggle('on', Number(b.dataset.days) === days);
+}
+
+async function open(url) {
+  await aether.tabs.open({ url, wait: false });
+}
+
+async function addToHome(site) {
+  const apps = await aether.apps.list();
+  if (apps.some((a) => fmt.host(a.url) === site.host)) return toast('已经在主屏幕上了');
+  await aether.apps.add({ url: `https://${site.host}/` });
+  aether.ui.haptic({ style: 'success' });
+  toast(`已把 ${site.host} 加到主屏幕`);
+}
+
+for (const b of document.querySelectorAll('#range button')) {
+  b.addEventListener('click', () => { days = Number(b.dataset.days); kit.store.set('days', days); render(); });
+}
+
+(async () => {
+  if (!kit.requireAether()) return;
+  days = (await kit.store.get('days')) || 14;
+  history = await aether.history.list({ limit: 3000, since: Date.now() - 31 * 86400000 });
+  render();
+})();
+</script>
+</body>
+</html>

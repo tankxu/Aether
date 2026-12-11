@@ -1,0 +1,9 @@
+{
+  "id": "console",
+  "name": "能力控制台",
+  "names": { "en": "Console", "zh-Hant": "能力控制台", "ja": "コンソール", "ko": "콘솔", "es": "Consola", "fr": "Console" },
+  "description": "浏览器开放给小应用和 Agent 的全部能力，逐个调用试试",
+  "version": 1,
+  "icon": { "symbol": "terminal.fill", "colors": ["#3a3a48", "#15151c"] },
+  "permissions": ["browser.read", "browser.write", "page.control", "page.script", "settings", "apps.manage"]
+}

@@ -1,0 +1,9 @@
+{
+  "id": "ui-lab",
+  "name": "UI 自动化实验室",
+  "names": { "en": "UI Lab", "zh-Hant": "UI 自動化實驗室", "ja": "UI ラボ", "ko": "UI 랩", "es": "Laboratorio UI", "fr": "Labo UI" },
+  "description": "模拟真实点击和输入，自动跑 UI 测试；也能遥控你正在看的网页",
+  "version": 1,
+  "icon": { "symbol": "hand.tap.fill", "colors": ["#a78bfa", "#6d28d9"] },
+  "permissions": ["browser.read", "browser.write", "page.control"]
+}

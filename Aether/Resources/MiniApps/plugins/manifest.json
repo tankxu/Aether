@@ -1,0 +1,9 @@
+{
+  "id": "plugins",
+  "name": "网络插件",
+  "names": { "en": "Rewrite", "zh-Hant": "網路外掛", "ja": "リライト", "ko": "리라이트", "es": "Reescritura", "fr": "Réécriture" },
+  "description": "改写网页的请求和响应，兼容 Surge / Quantumult X / Loon 的模块写法",
+  "version": 1,
+  "icon": { "symbol": "puzzlepiece.extension.fill", "colors": ["#14b8a6", "#0e5a8a"] },
+  "permissions": ["network"]
+}

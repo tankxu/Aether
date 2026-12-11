@@ -1,0 +1,9 @@
+{
+  "id": "ble",
+  "name": "蓝牙调试",
+  "names": { "en": "Bluetooth Lab", "zh-Hant": "藍牙除錯", "ja": "Bluetooth ラボ", "ko": "블루투스 랩", "es": "Laboratorio Bluetooth", "fr": "Labo Bluetooth" },
+  "description": "连接 BLE 设备，浏览服务和特征，读写数据、看通知。用的是标准 Web Bluetooth，网页里也能照抄",
+  "version": 1,
+  "icon": { "symbol": "dot.radiowaves.left.and.right", "colors": ["#2f7cf6", "#1747a6"] },
+  "permissions": []
+}

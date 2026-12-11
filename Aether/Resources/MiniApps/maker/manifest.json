@@ -1,0 +1,9 @@
+{
+  "id": "maker",
+  "name": "小应用工坊",
+  "names": { "en": "App Maker", "zh-Hant": "小應用工坊", "ja": "アプリ工房", "ko": "앱 공방", "es": "Taller de apps", "fr": "Atelier d'apps" },
+  "description": "写一段 HTML，预览后安装成主屏幕上的小应用",
+  "version": 1,
+  "icon": { "symbol": "hammer.fill", "colors": ["#34d399", "#0f766e"] },
+  "permissions": ["apps.manage"]
+}

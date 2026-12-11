@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>网络插件</title>
+<link rel="stylesheet" href="_aether/ui.css">
+<script src="_aether/kit.js"></script>
+<style>
+  .hero-icon { background: linear-gradient(160deg, #14b8a6, #0e5a8a); }
+  .switch { position: relative; width: 51px; height: 31px; flex: none; }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--surface-2); transition: background .2s; box-shadow: inset 0 0 0 1px var(--line); }
+  .switch span::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform .2s; }
+  .switch input:checked + span { background: var(--green); box-shadow: none; }
+  .switch input:checked + span::after { transform: translateX(20px); }
+  .list > .open + .item, .list > .item + .open { border-top: 0.5px solid var(--line); }
+  .list > .open > .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 48px; }
+  .detail { padding: 0 14px 14px; border-top: 0.5px solid var(--line); }
+  .detail h3 { font-size: 12px; color: var(--text-2); font-weight: 600; margin: 12px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .warn { color: var(--orange); font-size: 12.5px; }
+  .log .item { align-items: flex-start; }
+  .log .url { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+  .status-dot.on { background: var(--green); }
+  .tabpane[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="hero-icon">⧉</div>
+    <div class="grow"><h1>网络插件</h1><p>改写网页的请求和响应，兼容 Surge / Quantumult X / Loon 写法。只对 Aether 里的网页生效</p></div>
+  </div>
+
+  <div class="card row" id="status"><span class="status-dot"></span><span class="grow muted small">读取中…</span></div>
+
+  <div class="seg" id="tabs" style="margin-top:14px">
+    <button data-tab="plugins" class="on">插件</button><button data-tab="log">请求记录</button>
+  </div>
+
+  <div class="tabpane" id="pane-plugins">
+    <h2 class="section">已安装</h2>
+    <div class="list" id="list"></div>
+
+    <h2 class="section">安装</h2>
+    <div class="card stack">
+      <label class="field"><span>模块网址（.sgmodule / .snippet / .plugin / .conf）</span>
+        <input type="url" id="url" placeholder="https://…" autocapitalize="off" autocorrect="off"></label>
+      <div class="row"><button class="btn primary grow" id="install-url">从网址安装</button><button class="btn soft" id="toggle-text">粘贴文本</button></div>
+      <div id="text-box" hidden class="stack">
+        <textarea id="text" rows="8" placeholder="#!name=我的插件&#10;[URL Rewrite]&#10;^https://example\.com/ad - reject&#10;[MITM]&#10;hostname = example.com"></textarea>
+        <div class="row"><button class="btn soft grow" id="parse">检查</button><button class="btn primary grow" id="install-text">安装</button></div>
+        <pre class="code" id="parse-out" hidden></pre>
+      </div>
+    </div>
+    <p class="faint small" style="margin:10px 4px">解密名单（hostname）里的网站由 Aether 自己的证书解密，系统和其他 App 不受影响。规则改动后，已打开的网页刷新一下才完全生效。</p>
+  </div>
+
+  <div class="tabpane" id="pane-log" hidden>
+    <div class="row" style="margin:14px 2px 8px">
+      <div class="seg grow" id="filter"><button data-f="all" class="on">全部</button><button data-f="rules">命中规则</button><button data-f="tunnel">直通</button></div>
+      <button class="btn small soft" id="clear">清空</button>
+    </div>
+    <div class="list log" id="log"></div>
+  </div>
+</div>
+
+<script>
+const { h, fmt, toast, requireAether } = kit;
+const $ = (s) => document.querySelector(s);
+let open = null;
+let filter = 'all';
+let tab = 'plugins';
+
+const plural = (p) => {
+  const c = p.counts || {};
+  const parts = [];
+  if (c.url) parts.push(`网址 ${c.url}`);
+  if (c.header) parts.push(`头字段 ${c.header}`);
+  if (c.body) parts.push(`内容 ${c.body}`);
+  if (c.script) parts.push(`脚本 ${c.script}`);
+  return parts.join(' · ') || '没有规则';
+};
+
+async function refreshStatus() {
+  const s = await aether.net.status();
+  $('#status').replaceChildren(
+    h('span', { class: 'status-dot' + (s.active ? ' on' : '') }),
+    h('span', { class: 'grow small' }, s.active
+      ? `生效中 · ${s.enabled}/${s.plugins} 个插件 · 解密 ${s.hostnames.length} 个网站`
+      : (s.plugins ? '所有插件都关着，网页直连' : '还没有插件，网页直连')));
+}
+
+async function refreshList() {
+  const list = await aether.net.plugins();
+  $('#list').replaceChildren(...(list.length ? list.map(row) : [h('div', { class: 'empty' }, '还没有安装插件')]));
+}
+
+function row(p) {
+  const sw = h('label', { class: 'switch', onclick: (e) => e.stopPropagation() },
+    h('input', { type: 'checkbox', checked: p.enabled, onchange: async (e) => {
+      await aether.net.enable({ id: p.id, enabled: e.target.checked });
+      aether.ui.haptic({ style: 'light' });
+      refreshStatus();
+    } }), h('span'));
+  const head = h('div', { class: 'item tap', onclick: () => { open = open === p.id ? null : p.id; refreshList(); } },
+    h('div', { class: 'grow' },
+      h('div', { class: 'title ellipsis' }, p.name),
+      h('div', { class: 'sub' }, plural(p) + (p.hostnames.length ? ` · ${p.hostnames.length} 个网站` : ''),
+        p.warnings.length ? h('span', { class: 'warn' }, ` · ${p.warnings.length} 行忽略`) : null)),
+    sw);
+  if (open !== p.id) return head;
+  return h('div', { class: 'open' }, head, h('div', { class: 'detail' },
+    p.description ? h('p', { class: 'muted small', style: 'margin:10px 0 0' }, p.description) : null,
+    h('h3', {}, '解密的网站'),
+    p.hostnames.length ? h('div', { class: 'chips' }, p.hostnames.map((x) => h('span', { class: 'badge accent' }, x)),
+      p.excluded.map((x) => h('span', { class: 'badge' }, '除了 ' + x))) : h('div', { class: 'faint small' }, '没有（只改明文 http）'),
+    p.warnings.length ? [h('h3', {}, '无法识别、已忽略'), ...p.warnings.slice(0, 20).map((w) => h('div', { class: 'warn mono' }, w))] : null,
+    h('h3', {}, '来源'),
+    h('div', { class: 'small mono muted', style: 'word-break:break-all' }, p.source || '粘贴的文本'),
+    h('div', { class: 'small faint' }, `安装于 ${fmt.date(p.installed)} · 更新于 ${fmt.ago(p.updated)}`),
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      p.source ? h('button', { class: 'btn small soft', onclick: () => run(() => aether.net.update({ id: p.id }), '已更新') }, '更新') : null,
+      h('button', { class: 'btn small soft', onclick: () => showText(p.id) }, '原文'),
+      h('button', { class: 'btn small danger', onclick: () => run(() => aether.net.remove({ id: p.id }), '已删除') }, '删除')),
+    h('pre', { class: 'code', id: 'text-' + p.id, hidden: true, style: 'margin-top:10px' })));
+}
+
+async function showText(id) {
+  const pre = document.getElementById('text-' + id);
+  if (!pre.hidden) { pre.hidden = true; return; }
+  pre.textContent = (await aether.net.plugin({ id })).text;
+  pre.hidden = false;
+}
+
+async function run(fn, done) {
+  try {
+    await fn();
+    toast(done);
+    await Promise.all([refreshList(), refreshStatus()]);
+  } catch (e) {
+    if (!String(e.message || e).includes('取消')) toast(String(e.message || e));
+  }
+}
+
+$('#install-url').onclick = () => {
+  const url = $('#url').value.trim();
+  if (!url) return toast('先填网址');
+  run(async () => { await aether.net.install({ url }); $('#url').value = ''; }, '已安装');
+};
+$('#toggle-text').onclick = () => { $('#text-box').hidden = !$('#text-box').hidden; };
+$('#parse').onclick = async () => {
+  try {
+    const r = await aether.net.parse({ text: $('#text').value });
+    $('#parse-out').textContent = `名字：${r.name || '（没写 #!name）'}\n规则：${r.rules} 条（${plural(r)}）\n解密：${r.hostnames.join(', ') || '无'}`
+      + (r.references.length ? `\n要下载：${r.references.join(', ')}` : '')
+      + (r.warnings.length ? `\n\n忽略：\n${r.warnings.join('\n')}` : '');
+    $('#parse-out').hidden = false;
+  } catch (e) { toast(String(e.message || e)); }
+};
+$('#install-text').onclick = () => run(async () => { await aether.net.install({ text: $('#text').value }); $('#text').value = ''; }, '已安装');
+
+// 请求记录
+async function refreshLog() {
+  let list = await aether.net.log({ limit: 200 });
+  if (filter === 'rules') list = list.filter((r) => r.rules.length);
+  if (filter === 'tunnel') list = list.filter((r) => r.mode === 'tunnel');
+  $('#log').replaceChildren(...(list.length ? list.slice(0, 120).map((r) => h('div', { class: 'item' },
+    h('div', { class: 'grow' },
+      h('div', { class: 'row wrap', style: 'gap:6px;margin-bottom:4px' },
+        h('span', { class: 'badge' }, r.method),
+        r.mode === 'tunnel' ? h('span', { class: 'badge' }, '直通') : h('span', { class: 'badge ' + (r.status < 400 ? 'ok' : 'bad') }, r.status),
+        r.mode === 'rewritten' ? h('span', { class: 'badge accent' }, '已改写') : null,
+        r.mode === 'rule' ? h('span', { class: 'badge accent' }, '规则回应') : null,
+        r.mode === 'upgrade' ? h('span', { class: 'badge' }, 'WebSocket') : null,
+        h('span', { class: 'faint small' }, `${fmt.time(r.time)} · ${r.ms}ms`)),
+      h('div', { class: 'url' }, r.url),
+      r.rules.length ? h('div', { class: 'sub', style: 'margin-top:3px' }, [...new Set(r.rules)].join('、')) : null)))
+    : [h('div', { class: 'empty' }, '暂无记录')]));
+}
+$('#clear').onclick = async () => { await aether.net.log({ limit: 0, clear: true }); refreshLog(); };
+for (const b of document.querySelectorAll('#filter button')) {
+  b.onclick = () => {
+    filter = b.dataset.f;
+    for (const x of document.querySelectorAll('#filter button')) x.classList.toggle('on', x === b);
+    refreshLog();
+  };
+}
+for (const b of document.querySelectorAll('#tabs button')) {
+  b.onclick = () => {
+    tab = b.dataset.tab;
+    for (const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on', x === b);
+    $('#pane-plugins').hidden = tab !== 'plugins';
+    $('#pane-log').hidden = tab !== 'log';
+    if (tab === 'log') refreshLog();
+  };
+}
+setInterval(() => { if (tab === 'log' && !document.hidden) refreshLog(); }, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refreshStatus(); refreshList(); } });
+
+if (requireAether()) { refreshStatus(); refreshList(); }
+</script>
+</body>
+</html>

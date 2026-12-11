@@ -1,0 +1,9 @@
+{
+  "id": "transfer",
+  "name": "传输助手",
+  "names": { "en": "Transfer", "zh-Hant": "傳輸助手", "ja": "転送アシスタント", "ko": "전송 도우미", "es": "Transferir", "fr": "Transfert" },
+  "description": "和同一 Wi-Fi 下的电脑互传文字和文件，不经过云端",
+  "version": 1,
+  "icon": { "symbol": "arrow.left.arrow.right", "colors": ["#34d399", "#0f766e"] },
+  "permissions": ["lan"]
+}

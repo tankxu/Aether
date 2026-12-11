@@ -1,0 +1,9 @@
+{
+  "id": "holdem",
+  "name": "德州扑克",
+  "names": { "en": "Hold'em", "zh-Hant": "德州撲克", "ja": "テキサスホールデム", "ko": "텍사스 홀덤", "es": "Hold'em", "fr": "Hold'em" },
+  "description": "打开就是牌桌：1v1 对机器人，或者让同一 Wi-Fi 的朋友扫码入座一起打",
+  "version": 1,
+  "icon": { "symbol": "suit.spade.fill", "colors": ["#1f7a4d", "#0b3b26"] },
+  "permissions": ["lan"]
+}

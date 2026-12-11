@@ -1,0 +1,9 @@
+// 传输助手：手机上的 Aether 在局域网开放这个应用，电脑浏览器连过来互传文字和文件。
+// 文字记录存在 D1；文件走 Aether 的 /__aether/files/（流式读写，不经过后端）
+{
+  "name": "transfer",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-01-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "transfer", "database_id": "local" }]
+}

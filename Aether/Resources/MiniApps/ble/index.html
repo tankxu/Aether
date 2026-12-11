@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>蓝牙调试</title>
+<link rel="stylesheet" href="_aether/ui.css">
+<script src="_aether/kit.js"></script>
+<style>
+  .hero-icon { background: linear-gradient(160deg, #2f7cf6, #1747a6); }
+  .hero-icon svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .stack { display: grid; gap: 10px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .presets .badge { cursor: pointer; font-size: 12.5px; padding: 5px 10px; }
+  .svc { margin-top: 12px; }
+  .svc-head { padding: 10px 14px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; border-bottom: 0.5px solid var(--line); }
+  .chr { padding: 10px 14px; display: grid; gap: 8px; }
+  .chr + .chr { border-top: 0.5px solid var(--line); }
+  .props { display: flex; flex-wrap: wrap; gap: 4px; }
+  .val { font: 12px/1.45 var(--mono); background: var(--surface-2); border-radius: 8px; padding: 6px 8px; word-break: break-all; }
+  .val .ascii { color: var(--text-3); }
+  .write { display: flex; gap: 6px; }
+  .write input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 16px; padding: 8px 10px; }
+  .write select { width: auto; flex: none; font-size: 16px; padding: 8px; }
+  #log { max-height: 42vh; min-height: 120px; }
+  #log .rx { color: var(--green); }
+  #log .tx { color: var(--accent); }
+  #log .err { color: var(--red); }
+  .sticky { position: sticky; bottom: 0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: var(--bg); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="hero-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg></div>
+    <div class="grow">
+      <h1>蓝牙调试</h1>
+      <p>连接 BLE 设备，读写特征、看通知。和 Chrome 的 Web Bluetooth 用法一样</p>
+    </div>
+  </div>
+
+  <div id="unsupported" class="banner" hidden>这里没有 navigator.bluetooth：要在 Aether 里打开。</div>
+
+  <div id="picker" class="stack">
+    <div class="card stack">
+      <div class="seg" id="mode">
+        <button data-mode="services" class="on">按服务</button>
+        <button data-mode="name">按名字</button>
+        <button data-mode="all">全部设备</button>
+      </div>
+      <p class="small muted" id="mode-hint" style="margin:0 2px"></p>
+      <label class="field" id="f-services"><span>广播里带的服务（逗号分隔：16 位短号、128 位 UUID 或标准名字）</span>
+        <input type="text" id="services" placeholder="0xfff0, heart_rate" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label class="field" id="f-name" hidden><span>名字前缀</span>
+        <input type="text" id="prefix" placeholder="ESP32" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label class="field"><span>还要访问的服务（optionalServices；不在这里或上面列出的服务读不到）</span>
+        <input type="text" id="optional" placeholder="battery_service, 6e400001-b5a3-f393-e0a9-e50e24dcca9e" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <div class="presets" id="presets"></div>
+      <button class="btn primary block" id="scan">搜索设备</button>
+    </div>
+    <div id="known"></div>
+  </div>
+
+  <div id="device" hidden>
+    <div class="card row">
+      <div class="grow">
+        <div class="title" id="d-name" style="font-weight:600"></div>
+        <div class="small muted mono" id="d-id"></div>
+      </div>
+      <span class="badge" id="d-state"></span>
+      <button class="btn small danger" id="disconnect">断开</button>
+    </div>
+    <div id="services-list"></div>
+  </div>
+
+  <h2 class="section row"><span class="grow">日志</span><span class="small faint" id="rate"></span><button class="btn small" id="clear">清空</button></h2>
+  <pre class="code" id="log"></pre>
+</div>
+
+<script>
+const { h, toast, store } = kit;
+const $ = (id) => document.getElementById(id);
+const BASE = '-0000-1000-8000-00805f9b34fb';
+
+// 常见服务和特征的名字（只用来显示）
+const KNOWN = {
+  '1800': '通用访问', '1801': '通用属性', '180a': '设备信息', '180d': '心率', '180f': '电池', '1812': 'HID',
+  '1816': '骑行速度踏频', '181a': '环境传感', '1822': '血氧', '1826': '健身器材', 'fff0': '自定义 FFF0',
+  '2a00': '设备名', '2a19': '电量', '2a37': '心率测量', '2a29': '厂商', '2a24': '型号', '2a26': '固件版本', '2a27': '硬件版本',
+  '6e400001-b5a3-f393-e0a9-e50e24dcca9e': 'Nordic UART', '6e400002-b5a3-f393-e0a9-e50e24dcca9e': 'UART 发送（RX）',
+  '6e400003-b5a3-f393-e0a9-e50e24dcca9e': 'UART 接收（TX）',
+};
+const PRESETS = [
+  { label: 'SomaLoop 手环', mode: 'services', services: '0xfff0', optional: 'battery_service, device_information' },
+  { label: '心率带', mode: 'services', services: 'heart_rate', optional: 'battery_service' },
+  { label: 'Nordic UART / ESP32', mode: 'all', services: '', optional: '6e400001-b5a3-f393-e0a9-e50e24dcca9e' },
+  { label: '电池服务', mode: 'all', services: '', optional: 'battery_service' },
+];
+
+const short = (uuid) => uuid.endsWith(BASE) && uuid.startsWith('0000') ? uuid.slice(4, 8) : uuid;
+const label = (uuid) => {
+  const s = short(uuid);
+  const name = KNOWN[s];
+  return s.length === 4 ? `0x${s.toUpperCase()}${name ? ' · ' + name : ''}` : `${s}${name ? ' · ' + name : ''}`;
+};
+const hex = (dv) => Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), (b) => b.toString(16).padStart(2, '0')).join(' ');
+const ascii = (dv) => Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), (b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : '·')).join('');
+const parseList = (s) => s.split(/[,，\s]+/).map((x) => x.trim()).filter(Boolean).map((x) => (/^0x[0-9a-f]+$/i.test(x) ? parseInt(x, 16) : x));
+
+// ---- 日志 ----
+const log = $('log');
+let lines = 0;
+function write(text, cls) {
+  const t = new Date();
+  const stamp = `${String(t.getMinutes()).padStart(2, '0')}:${String(t.getSeconds()).padStart(2, '0')}.${String(t.getMilliseconds()).padStart(3, '0')}`;
+  const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+  log.append(h('div', { class: cls }, `${stamp} ${text}`));
+  if (++lines > 500) { log.firstChild.remove(); lines--; }
+  if (stick) log.scrollTop = log.scrollHeight;
+}
+$('clear').onclick = () => { log.textContent = ''; lines = 0; };
+
+let received = 0;
+setInterval(() => { $('rate').textContent = received ? `通知 ${received}/秒` : ''; received = 0; }, 1000);
+
+// ---- 选择设备 ----
+let mode = 'services';
+function setMode(m) {
+  mode = m;
+  for (const b of $('mode').children) b.classList.toggle('on', b.dataset.mode === m);
+  $('f-services').hidden = m !== 'services';
+  $('f-name').hidden = m !== 'name';
+  $('mode-hint').textContent = {
+    services: '只列出广播里带这些服务的设备。最省电，也最不容易选错。',
+    name: '只列出名字以这个前缀开头的设备，比如 ESP32、SomaLoop。',
+    all: '列出附近所有蓝牙设备。要读写的服务必须写在下面的“还要访问的服务”里，否则连上也看不到。',
+  }[m];
+}
+$('mode').onclick = (e) => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
+setMode('services');
+for (const p of PRESETS) {
+  $('presets').append(h('span', { class: 'badge accent', onclick: () => {
+    setMode(p.mode);
+    $('services').value = p.services;
+    $('optional').value = p.optional;
+  } }, p.label));
+}
+
+(async () => {
+  const saved = await store.get('form');
+  if (saved) {
+    setMode(saved.mode || 'services');
+    $('services').value = saved.services || '';
+    $('prefix').value = saved.prefix || '';
+    $('optional').value = saved.optional || '';
+  }
+})();
+
+$('scan').onclick = async () => {
+  const services = parseList($('services').value);
+  const prefix = $('prefix').value.trim();
+  const optionalServices = parseList($('optional').value);
+  store.set('form', { mode, services: $('services').value, prefix, optional: $('optional').value });
+  const options = { optionalServices };
+  if (mode === 'all') options.acceptAllDevices = true;
+  else if (mode === 'name') {
+    if (!prefix) return toast('填一个名字前缀');
+    options.filters = [{ namePrefix: prefix }];
+  } else {
+    if (!services.length) return toast('填至少一个服务');
+    options.filters = [{ services }];
+  }
+  try {
+    write(`requestDevice ${JSON.stringify(options)}`);
+    const device = await navigator.bluetooth.requestDevice(options);
+    await open(device);
+  } catch (e) {
+    write(`${e.name}: ${e.message}`, 'err');
+  }
+};
+
+async function showKnown() {
+  const list = await navigator.bluetooth.getDevices().catch(() => []);
+  $('known').replaceChildren(list.length ? h('div', {},
+    h('h2', { class: 'section' }, '允许过的设备'),
+    h('div', { class: 'list' }, list.map((d) => h('div', { class: 'item' },
+      h('div', { class: 'grow' }, h('div', { class: 'title' }, d.name || '未命名设备'), h('div', { class: 'sub mono ellipsis' }, d.id)),
+      h('button', { class: 'btn small soft', onclick: () => open(d).catch((e) => write(`${e.name}: ${e.message}`, 'err')) }, '连接'),
+      h('button', { class: 'btn small', onclick: async () => { await d.forget(); showKnown(); } }, '忘记'),
+    ))),
+  ) : '');
+}
+
+// ---- 已连接的设备 ----
+let current = null;
+
+async function open(device) {
+  current = device;
+  $('d-name').textContent = device.name || '未命名设备';
+  $('d-id').textContent = device.id;
+  $('d-state').textContent = '连接中…';
+  $('d-state').className = 'badge';
+  $('picker').hidden = true;
+  $('device').hidden = false;
+  $('services-list').replaceChildren();
+  device.ongattserverdisconnected = () => {
+    write(`${device.name || device.id} 已断开`, 'err');
+    $('d-state').textContent = '已断开';
+    $('d-state').className = 'badge bad';
+  };
+  write(`连接 ${device.name || device.id}…`);
+  const t0 = performance.now();
+  try {
+    const server = await device.gatt.connect();
+    write(`已连接（${Math.round(performance.now() - t0)} ms）`, 'rx');
+    $('d-state').textContent = '已连接';
+    $('d-state').className = 'badge ok';
+    const services = await server.getPrimaryServices().catch((e) => { write(`${e.name}: ${e.message}`, 'err'); return []; });
+    for (const s of services) await renderService(s);
+  } catch (e) {
+    write(`${e.name}: ${e.message}`, 'err');
+    $('d-state').textContent = '连接失败';
+    $('d-state').className = 'badge bad';
+  }
+}
+
+$('disconnect').onclick = () => {
+  current?.gatt.disconnect();
+  current = null;
+  $('device').hidden = true;
+  $('picker').hidden = false;
+  showKnown();
+};
+
+async function renderService(service) {
+  const box = h('div', { class: 'list svc' }, h('div', { class: 'svc-head' }, h('span', { class: 'mono grow' }, label(service.uuid))));
+  $('services-list').append(box);
+  let chars = [];
+  try { chars = await service.getCharacteristics(); } catch (e) { write(`${label(service.uuid)}：${e.message}`, 'err'); }
+  for (const c of chars) box.append(renderCharacteristic(c));
+}
+
+function renderCharacteristic(c) {
+  const p = c.properties;
+  const val = h('div', { class: 'val', hidden: true });
+  const show = (dv) => {
+    val.hidden = false;
+    val.replaceChildren(hex(dv) || '（空）', h('div', { class: 'ascii' }, ascii(dv)));
+  };
+  const name = label(c.uuid);
+  c.addEventListener('characteristicvaluechanged', () => {
+    received++;
+    show(c.value);
+    write(`← ${short(c.uuid)} ${hex(c.value)}`, 'rx');
+  });
+
+  const buttons = [];
+  if (p.read) buttons.push(h('button', { class: 'btn small soft', onclick: async () => {
+    try { await c.readValue(); } catch (e) { write(`读 ${short(c.uuid)}：${e.name}: ${e.message}`, 'err'); }
+  } }, '读'));
+  if (p.notify || p.indicate) {
+    let on = false;
+    const b = h('button', { class: 'btn small soft', onclick: async () => {
+      try {
+        if (on) await c.stopNotifications(); else await c.startNotifications();
+        on = !on;
+        b.textContent = on ? '停止通知' : '订阅通知';
+        b.className = on ? 'btn small primary' : 'btn small soft';
+        write(`${on ? '开始' : '停止'}接收 ${short(c.uuid)} 的通知`);
+      } catch (e) { write(`通知 ${short(c.uuid)}：${e.name}: ${e.message}`, 'err'); }
+    } }, '订阅通知');
+    buttons.push(b);
+  }
+
+  let writer = null;
+  if (p.write || p.writeWithoutResponse) {
+    const input = h('input', { type: 'text', placeholder: '十六进制，如 01 a0 ff', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false' });
+    const kind = h('select', {}, h('option', { value: 'hex' }, 'HEX'), h('option', { value: 'text' }, '文本'));
+    kind.onchange = () => { input.placeholder = kind.value === 'hex' ? '十六进制，如 01 a0 ff' : '文本（UTF-8）'; };
+    const send = async () => {
+      let bytes;
+      if (kind.value === 'text') bytes = new TextEncoder().encode(input.value);
+      else {
+        const clean = input.value.replace(/0x/gi, '').replace(/[^0-9a-f]/gi, '');
+        if (clean.length % 2) return toast('十六进制要成对');
+        bytes = new Uint8Array(clean.match(/../g)?.map((x) => parseInt(x, 16)) ?? []);
+      }
+      try {
+        if (p.write) await c.writeValueWithResponse(bytes); else await c.writeValueWithoutResponse(bytes);
+        write(`→ ${short(c.uuid)} ${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ')}`, 'tx');
+      } catch (e) { write(`写 ${short(c.uuid)}：${e.name}: ${e.message}`, 'err'); }
+    };
+    input.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+    writer = h('div', { class: 'write' }, kind, input, h('button', { class: 'btn small primary', onclick: send }, '写'));
+  }
+
+  const flags = ['read', 'write', 'writeWithoutResponse', 'notify', 'indicate'].filter((k) => p[k])
+    .map((k) => h('span', { class: 'badge' }, { read: '读', write: '写', writeWithoutResponse: '写·无回复', notify: '通知', indicate: '指示' }[k]));
+  return h('div', { class: 'chr' },
+    h('div', { class: 'row' }, h('span', { class: 'mono grow ellipsis' }, name), ...buttons),
+    h('div', { class: 'props' }, flags),
+    val, writer);
+}
+
+if (!navigator.bluetooth) $('unsupported').hidden = false;
+else {
+  showKnown();
+  navigator.bluetooth.getAvailability().then((ok) => { if (!ok) write('这台设备不支持蓝牙', 'err'); });
+}
+</script>
+</body>
+</html>
