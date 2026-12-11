@@ -1,5 +1,16 @@
 # Aether
 
+[![License: AGPL-3.0](https://img.shields.io/github/license/tankxu/Aether?color=blue)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-iOS%2017%2B%20%C2%B7%20iPadOS-lightgrey?logo=apple)
+![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+![Xcode 26+](https://img.shields.io/badge/Xcode-26%2B-147EFB?logo=xcode&logoColor=white)
+![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![Languages](https://img.shields.io/badge/i18n-7%20languages-informational)
+![Cloudflare Workers](https://img.shields.io/badge/mini%20apps-Cloudflare%20Workers%20compatible-F38020?logo=cloudflare&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-supported-8A2BE2)
+[![Last commit](https://img.shields.io/github/last-commit/tankxu/Aether)](https://github.com/tankxu/Aether/commits/main)
+[![Stars](https://img.shields.io/github/stars/tankxu/Aether?style=social)](https://github.com/tankxu/Aether/stargazers)
+
 一个追求沉浸感的 iOS 浏览器：界面几乎不存在，内容铺满屏幕。支持 iPhone 和 iPad。
 
 它也是一个在手机上 Vibe Coding 的工具：说一句想要什么，Agent 就把小工具、小游戏写好，装进 Aether 直接用。
