@@ -14,8 +14,9 @@ final class TabManager: ObservableObject {
     weak var delegate: TabManagerDelegate?
     private let environment: WebEnvironment
 
-    private static let sessionKey = "session.tabs"
-    private static let selectedKey = "session.selected"
+    /// 每个个人资料各存一份（默认个人资料没有后缀）
+    private static var sessionKey: String { "session.tabs" + ProfileStore.shared.current.suffix }
+    private static var selectedKey: String { "session.selected" + ProfileStore.shared.current.suffix }
 
     init(environment: WebEnvironment) {
         self.environment = environment
@@ -45,7 +46,8 @@ final class TabManager: ObservableObject {
         }
 
         if let opener, let index = tabs.firstIndex(of: opener) {
-            tabs.insert(tab, at: index + 1)
+            // 从置顶标签页里打开的新页面不插进置顶区
+            tabs.insert(tab, at: max(index + 1, pinnedEnd))
         } else {
             tabs.append(tab)
         }
@@ -65,14 +67,7 @@ final class TabManager: ObservableObject {
 
     func close(_ tab: Tab) {
         guard let index = tabs.firstIndex(of: tab) else { return }
-        tab.webView.stopLoading()
-        tab.webView.navigationDelegate = nil
-        tab.webView.uiDelegate = nil
         tabs.remove(at: index)
-
-        if tab.isIncognito, tabs(incognito: true).isEmpty {
-            environment.dropIncognitoStore()
-        }
 
         if tab === selected {
             // 优先切到同模式的相邻标签页
@@ -88,11 +83,29 @@ final class TabManager: ObservableObject {
                 delegate?.tabManager(self, didSelect: nil, previous: previous)
             }
         }
+        // 放在切换之后：正在全屏播放时，先让播放器正常退出
+        tab.tearDown()
+
+        if tab.isIncognito, tabs(incognito: true).isEmpty {
+            environment.dropIncognitoStore()
+        }
     }
 
-    /// 关闭所有网页标签页（主页不算标签页，保留）
+    /// 关闭所有网页标签页（主页不算标签页，置顶的也保留）
     func closeAll(incognito: Bool) {
-        tabs(incognito: incognito).filter { !$0.isBlank }.forEach(close)
+        tabs(incognito: incognito).filter { !$0.isBlank && !$0.isPinned }.forEach(close)
+    }
+
+    /// 置顶区的末尾（置顶标签页总在数组最前面）
+    private var pinnedEnd: Int { tabs.firstIndex { !$0.isPinned } ?? tabs.count }
+
+    /// 置顶放到置顶区末尾，取消置顶放回普通标签页的最前面
+    func setPinned(_ tab: Tab, _ pinned: Bool) {
+        guard tab.isPinned != pinned, let index = tabs.firstIndex(of: tab) else { return }
+        tabs.remove(at: index)
+        tab.isPinned = pinned
+        tabs.insert(tab, at: pinnedEnd)
+        if !tab.isIncognito { saveSession() }
     }
 
     // MARK: - 会话（只保存普通标签页）
@@ -101,7 +114,9 @@ final class TabManager: ObservableObject {
         let normal = tabs(incognito: false)
         let items: [[String: String]] = normal.compactMap { tab in
             guard let url = tab.url, !tab.isBlank else { return nil }
-            return ["url": url.absoluteString, "title": tab.title]
+            var item = ["url": url.absoluteString, "title": tab.title]
+            if tab.isPinned { item["pinned"] = "1" }
+            return item
         }
         UserDefaults.standard.set(items, forKey: Self.sessionKey)
         SnapshotStore.prune(keeping: normal.compactMap { $0.isBlank ? nil : $0.url })
@@ -109,20 +124,39 @@ final class TabManager: ObservableObject {
         UserDefaults.standard.set(selectedIndex, forKey: Self.selectedKey)
     }
 
-    func restoreSession() {
+    /// 切换个人资料：关掉当前个人资料的所有普通标签页（无痕的留着），调用前先 saveSession
+    func unloadProfileTabs() {
+        let closing = tabs(incognito: false)
+        tabs.removeAll { !$0.isIncognito }
+        if let previous = selected, !previous.isIncognito {
+            selected = nil
+            delegate?.tabManager(self, didSelect: nil, previous: previous)
+        }
+        closing.forEach { $0.tearDown() }
+    }
+
+    static func deleteSession(suffix: String) {
+        UserDefaults.standard.removeObject(forKey: "session.tabs" + suffix)
+        UserDefaults.standard.removeObject(forKey: "session.selected" + suffix)
+    }
+
+    /// select：选中上次的标签页（切换个人资料回到首页时不选，免得白白加载）
+    func restoreSession(select: Bool = true) {
         let items = UserDefaults.standard.array(forKey: Self.sessionKey) as? [[String: String]] ?? []
         let selectedIndex = UserDefaults.standard.integer(forKey: Self.selectedKey)
         var restored: [Tab] = []
         for item in items {
             guard let s = item["url"], let url = URL(string: s) else { continue }
             let tab = open(url: url, incognito: false, select: false, lazyTitle: item["title"], lazy: true)
+            tab.isPinned = item["pinned"] == "1"
             tab.snapshot = SnapshotStore.load(for: url)
             restored.append(tab)
         }
+        guard select else { return }
         if restored.indices.contains(selectedIndex) {
-            select(restored[selectedIndex])
+            self.select(restored[selectedIndex])
         } else if let last = restored.last {
-            select(last)
+            self.select(last)
         }
     }
 }

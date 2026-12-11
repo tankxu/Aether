@@ -38,14 +38,24 @@
       if (c && c[3] > 0.5) return c;
       el = el.parentElement;
     }
-    return rootColor();
+    return null;
   }
 
   let last = '';
   function sample() {
     if (!document.documentElement) return;
     const w = window.innerWidth;
-    const samples = [w * 0.08, w * 0.5, w * 0.92].map((x) => colorAt(x, 1));
+    const found = [w * 0.08, w * 0.5, w * 0.92].map((x) => colorAt(x, 1));
+    // 顶部什么元素都没有背景：露出来的是页面底色，或者固定在背后的画布、渐变（星空、光晕）。
+    // 这时只有原生截屏取像素才准，交给 App 去取
+    if (found.filter((c) => !c).length >= 2) {
+      if (last === 'pixels') return;
+      last = 'pixels';
+      const c = rootColor();
+      handler.postMessage({ r: c[0], g: c[1], b: c[2], pixels: true });
+      return;
+    }
+    const samples = found.map((c) => c || rootColor());
     // 取出现次数最多的颜色（三个点都不同就用中间那个）
     const key = (c) => c.slice(0, 3).join(',');
     const counts = {};

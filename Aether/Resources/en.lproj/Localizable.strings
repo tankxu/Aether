@@ -201,3 +201,169 @@
 "网页文字会发送给所选服务翻译，按用量计费。为了省钱，只翻译屏幕附近的内容，滚到哪翻到哪。" = "Page text is sent to the selected service and billed by usage. To save cost, only text near the screen is translated, as you scroll.";
 "%@ 的额度用完了，约 %@ 后恢复" = "%@ quota is used up. It resets in about %@";
 "%@ 的请求太频繁，稍后会自动重试" = "Too many requests to %@. Will retry shortly";
+
+/* 个人资料 */
+"个人" = "Personal";
+"个人资料" = "Profiles";
+"个人资料 %d" = "Profile %d";
+"正在使用" = "In Use";
+"每个个人资料有自己的登录状态、Cookie、标签页、历史记录和收藏，同一个网站可以在不同个人资料里登录不同的账号。广告过滤、翻译和下载所有个人资料共用。" = "Each profile has its own sign-ins, cookies, tabs, history and favorites, so you can be signed in to different accounts on the same site. Ad blocking, translation and downloads are shared by all profiles.";
+"新建个人资料" = "New Profile";
+"管理个人资料" = "Manage Profiles";
+"切换个人资料" = "Switch Profile";
+"编辑个人资料" = "Edit Profile";
+"名字" = "Name";
+"头像" = "Avatar";
+"切换到这个个人资料" = "Switch to This Profile";
+"删除个人资料" = "Delete Profile";
+"切换到其他个人资料后才能删除。" = "Switch to another profile before deleting this one.";
+"删除“%@”？" = "Delete “%@”?";
+"这个个人资料的登录状态、网站数据、标签页、历史记录和收藏都会被删除，无法恢复。" = "This profile's sign-ins, website data, tabs, history and favorites will be deleted. This can't be undone.";
+"已切换到“%@”" = "Switched to “%@”";
+"创建" = "Create";
+
+/* 网页语音输入 */
+"“%@”想使用语音输入" = "“%@” Wants to Use Voice Input";
+"你说的话会在本机转成文字，交给这个网页。" = "What you say is turned into text on this device and passed to the page.";
+"允许" = "Allow";
+"不允许" = "Don’t Allow";
+"登录" = "Sign In";
+"用户名" = "User Name";
+"密码" = "Password";
+"“%@”要求输入用户名和密码。" = "“%@” requires a user name and password.";
+"用户名或密码不正确，请重试。" = "The user name or password is incorrect. Please try again.";
+"你与此网站的连接不是私密连接，输入的密码可能被他人看到。" = "Your connection to this website is not private. The password you enter could be seen by others.";
+"应用" = "Apps";
+
+/* 平台层：小应用、自动化 */
+"保存自己的数据" = "Save its own data";
+"读取浏览记录、收藏和标签页" = "Read history, favorites and tabs";
+"管理标签页、收藏和浏览记录" = "Manage tabs, favorites and history";
+"读取网页内容并代你点击、输入" = "Read pages and tap or type for you";
+"在网页中运行脚本" = "Run scripts in web pages";
+"修改浏览器设置" = "Change browser settings";
+"安装和卸载小应用" = "Install and remove mini apps";
+"点击“%@”" = "Tap “%@”";
+"输入“%@”" = "Type “%@”";
+"按下 %@" = "Press %@";
+"选择“%@”" = "Choose “%@”";
+"滚动页面" = "Scroll page";
+"等待“%@”" = "Wait for “%@”";
+"检查“%@”" = "Check “%@”";
+"打开 %@" = "Open %@";
+"截图" = "Screenshot";
+"后退" = "Back";
+"UI 测试" = "UI test";
+"%@ 全部通过（%d/%d）" = "%@ passed (%d/%d)";
+"%@ 未通过（%d/%d）" = "%@ failed (%d/%d)";
+"它只会保存自己的数据。" = "It can only save its own data.";
+"它申请以下权限：\n%@" = "It asks for:\n%@";
+"更新“%@”？" = "Update “%@”?";
+"安装“%@”？" = "Install “%@”?";
+"更新" = "Update";
+"安装" = "Install";
+"卸载“%@”？" = "Remove “%@”?";
+"它保存的数据会一起删除。" = "Its saved data will be deleted too.";
+"卸载" = "Remove";
+"实验室" = "Labs";
+
+/* 网络插件 */
+"安装和管理网络改写插件" = "Install and manage network rewrite plugins";
+"插件" = "Plugin";
+"%d 条规则，其中 %d 个脚本。" = "%d rules, %d of them scripts.";
+"它会解密并改写这些网站的流量（只对 Aether 里的网页生效）：" = "It will decrypt and rewrite traffic for these sites (only for web pages in Aether):";
+"等 %d 个" = "and %d more";
+"%d 行无法识别，会被忽略。" = "%d lines weren't recognized and will be ignored.";
+"更新插件“%@”？" = "Update plugin “%@”?";
+"安装插件“%@”？" = "Install plugin “%@”?";
+"删除插件“%@”？" = "Delete plugin “%@”?";
+"新版本还要解密这些网站：" = "The new version also decrypts these sites:";
+"网络插件正在改写这个网站" = "A network plugin is rewriting this site";
+
+// 局域网开发（MCP）、小应用后端
+"允许“%@”使用新权限？" = "Allow “%@” to use new permissions?";
+"清空“%@”的数据？" = "Erase data of “%@”?";
+"数据库和 KV 里的数据都会删除。" = "All data in its database and KV will be deleted.";
+"清空" = "Erase";
+"个人热点" = "Personal Hotspot";
+"局域网开发" = "Local Network Development";
+"开发者" = "Developer";
+"局域网开发（MCP）" = "Local Network Development (MCP)";
+"状态" = "Status";
+"运行中" = "Running";
+"启动中…" = "Starting…";
+"最近调用" = "Last Call";
+"地址" = "Addresses";
+"没有可用的网络：连上 Wi-Fi 或 Tailscale" = "No network available: connect to Wi-Fi or Tailscale";
+"已复制命令" = "Command Copied";
+"复制 Claude Code 命令" = "Copy Claude Code Command";
+"隐藏" = "Hide";
+"显示" = "Show";
+"已复制" = "Copied";
+"复制令牌" = "Copy Token";
+"重新生成令牌" = "Regenerate Token";
+"令牌" = "Token";
+"电脑上的编程 Agent（如 Claude Code）可以通过 MCP 连到 Aether：直接写小应用、看日志、截图、操作网页。连上的 Agent 拥有 Aether 的全部能力，包括读取浏览记录，只在可信的网络里打开。Aether 在前台时才能连接，打开期间屏幕不会自动锁定。" = "Coding agents on your computer (such as Claude Code) can connect to Aether over MCP to write mini apps, read logs, take screenshots and operate web pages. A connected agent has all of Aether's capabilities, including reading your history, so only turn this on in trusted networks. Connections work only while Aether is in the foreground, and the screen won't auto-lock while this is on.";
+"请求头带上 Authorization: Bearer <令牌>。重新生成后，已连接的 Agent 需要用新令牌重新添加。" = "Send the header Authorization: Bearer <token>. After regenerating, connected agents need to be added again with the new token.";
+"创建应用" = "Create App";
+"我的应用" = "My Apps";
+
+/* 局域网开放 */
+"在局域网里开放给其他设备访问" = "Share with devices on your local network";
+"在局域网开放“%@”？" = "Share “%@” on the local network?";
+"同一个 Wi-Fi 里的设备输入配对码后，可以用浏览器访问这个小应用和它的文件。离开这个页面就会停止。" = "Devices on the same Wi-Fi can open this app and its files in a browser after entering the pairing code. Sharing stops when you leave this page.";
+"开放" = "Share";
+"已停止开放" = "Sharing has stopped";
+"配对码不对" = "Wrong pairing code";
+"输入手机上 Aether 显示的 6 位配对码。" = "Enter the 6-digit pairing code shown in Aether on your phone.";
+"连接" = "Connect";
+
+// 开发者连接（授权、经服务器中转）
+"%@ 正在调试" = "%@ is debugging";
+"只能开发小应用" = "Mini Apps Only";
+"完全控制" = "Full Control";
+"局域网 Agent" = "Local Network Agent";
+"开发者连接" = "Developer Connections";
+"允许 Aether Studio 在这台手机上开发" = "Let Aether Studio Develop on This iPhone";
+"它做的小应用" = "Mini Apps It Made";
+"打开后，在 Studio 里说想要的工具，需要手机能力（局域网互传、遥控器、剪贴板、相册）时它会直接在这台手机上做本地小应用并调试。它只能改自己新建的小应用，碰不到浏览记录和其他网页；小应用要用的权限仍然会弹窗问你。Aether 在前台时才能连接。" = "When on, describe the tool you want in Studio. If it needs phone features (local network transfer, remote control, clipboard, photos), Studio builds and debugs a local mini app right on this iPhone. It can only change mini apps it created and can't touch your history or other web pages; permissions the mini app asks for still prompt you. Connects only while Aether is in the foreground.";
+"新建连接" = "New Connection";
+"我的 Agent" = "My Agent";
+"其他 Agent" = "Other Agents";
+"给电脑上的 Claude Code 等 Agent 用，每个连接一个令牌，可以随时删掉。" = "For agents such as Claude Code on your computer. Each connection has its own token and can be deleted at any time.";
+"局域网直连" = "Direct Local Network";
+"同一个 Wi-Fi 或 Tailscale 里的电脑直接连手机，不经过服务器。打开期间屏幕不会自动锁定。" = "Computers on the same Wi-Fi or Tailscale connect to this iPhone directly, without the server. The screen won't auto-lock while this is on.";
+"未连接" = "Not Connected";
+"连接中…" = "Connecting…";
+"已连接" = "Connected";
+"先在 Aether 里打开 Studio 登录" = "Open Studio in Aether and sign in first";
+"可经服务器连接" = "Can connect via server";
+"上次使用 %@" = "Last used %@";
+"权限" = "Permissions";
+"只能改它自己新建的小应用" = "Only mini apps it created";
+"允许经 Aether 服务器连接" = "Allow Connecting via Aether Server";
+"完全控制能读浏览记录、操作任何网页（包括已登录的网站）、改设置。只给你自己信任的 Agent。" = "Full control can read your history, operate any web page (including sites you're signed in to) and change settings. Only give it to agents you trust.";
+"能新建和调试小应用，网页操作只限这些小应用的标签页；小应用申请的权限仍然会弹窗问你。" = "Can create and debug mini apps; web page actions are limited to those mini apps' tabs. Permissions the mini apps ask for still prompt you.";
+"请求头带上 Authorization: Bearer <令牌>。重新生成后旧令牌立即失效。" = "Send the header Authorization: Bearer <token>. Regenerating makes the old token stop working immediately.";
+"Claude Code 命令" = "Claude Code Command";
+"经服务器（在哪都能连）" = "Via Server (works anywhere)";
+"打开“局域网直连”或“允许经 Aether 服务器连接”后显示" = "Shown after turning on “Direct Local Network” or “Allow Connecting via Aether Server”";
+"删除这个连接" = "Delete This Connection";
+"删除后用这个令牌的 Agent 就连不上了" = "Agents using this token will no longer be able to connect";
+"复制" = "Copy";
+
+// 网页蓝牙
+"正在查找附近的设备…" = "Looking for nearby devices…";
+"蓝牙已关闭：在控制中心打开蓝牙" = "Bluetooth is off: turn it on in Control Center";
+"Aether 没有蓝牙权限：到系统设置 → Aether 里打开蓝牙" = "Aether doesn't have Bluetooth access: turn it on in Settings → Aether";
+"这台设备不支持蓝牙" = "This device doesn't support Bluetooth";
+"这个网页要求显示附近所有蓝牙设备。选中的设备会对它开放，以后可以再次连接。" = "This page asked to see all nearby Bluetooth devices. The device you choose will be shared with it and can reconnect later.";
+"选中的设备会对这个网页开放，以后可以再次连接。" = "The device you choose will be shared with this page and can reconnect later.";
+"“%@”想连接蓝牙设备" = "“%@” wants to connect to a Bluetooth device";
+"未命名设备" = "Unnamed Device";
+"已连接到这台手机" = "Connected to this iPhone";
+
+// 标签页置顶
+"置顶" = "Pin";
+"取消置顶" = "Unpin";
+"关闭标签页" = "Close Tab";

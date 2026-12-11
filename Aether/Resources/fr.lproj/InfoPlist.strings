@@ -1,2 +1,5 @@
 "NSCameraUsageDescription" = "Nécessaire lorsqu'un site demande à utiliser l'appareil photo.";
 "NSMicrophoneUsageDescription" = "Nécessaire lorsqu'un site demande à utiliser le micro.";
+"NSSpeechRecognitionUsageDescription" = "Nécessaire lorsqu’un site web demande la saisie vocale, pour transformer ce que vous dites en texte.";
+"NSLocalNetworkUsageDescription" = "Aether utilise le réseau local pour que votre ordinateur s’y connecte : développement en réseau local et apps partagées sur le Wi-Fi.";
+"NSBluetoothAlwaysUsageDescription" = "Nécessaire lorsqu'un site ou une mini-app demande à se connecter à un appareil Bluetooth, comme un bracelet ou une carte de développement.";

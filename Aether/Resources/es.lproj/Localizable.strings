@@ -201,3 +201,169 @@
 "网页文字会发送给所选服务翻译，按用量计费。为了省钱，只翻译屏幕附近的内容，滚到哪翻到哪。" = "El texto de la página se envía al servicio elegido y se cobra según el uso. Para ahorrar, solo se traduce el contenido cercano a la pantalla a medida que te desplazas.";
 "%@ 的额度用完了，约 %@ 后恢复" = "Se agotó la cuota de %@. Se restablece en unos %@";
 "%@ 的请求太频繁，稍后会自动重试" = "Demasiadas solicitudes a %@. Se reintentará en breve";
+
+/* 个人资料 */
+"个人" = "Personal";
+"个人资料" = "Perfiles";
+"个人资料 %d" = "Perfil %d";
+"正在使用" = "En uso";
+"每个个人资料有自己的登录状态、Cookie、标签页、历史记录和收藏，同一个网站可以在不同个人资料里登录不同的账号。广告过滤、翻译和下载所有个人资料共用。" = "Cada perfil tiene sus propios inicios de sesión, cookies, pestañas, historial y favoritos, así que puedes usar cuentas distintas en el mismo sitio. El bloqueo de anuncios, la traducción y las descargas se comparten entre todos los perfiles.";
+"新建个人资料" = "Nuevo perfil";
+"管理个人资料" = "Gestionar perfiles";
+"切换个人资料" = "Cambiar de perfil";
+"编辑个人资料" = "Editar perfil";
+"名字" = "Nombre";
+"头像" = "Avatar";
+"切换到这个个人资料" = "Cambiar a este perfil";
+"删除个人资料" = "Eliminar perfil";
+"切换到其他个人资料后才能删除。" = "Cambia a otro perfil antes de eliminar este.";
+"删除“%@”？" = "¿Eliminar “%@”?";
+"这个个人资料的登录状态、网站数据、标签页、历史记录和收藏都会被删除，无法恢复。" = "Se eliminarán los inicios de sesión, datos de sitios web, pestañas, historial y favoritos de este perfil. No se puede deshacer.";
+"已切换到“%@”" = "Has cambiado a “%@”";
+"创建" = "Crear";
+
+/* 网页语音输入 */
+"“%@”想使用语音输入" = "“%@” quiere usar la entrada de voz";
+"你说的话会在本机转成文字，交给这个网页。" = "Lo que digas se convierte en texto en este dispositivo y se envía a la página.";
+"允许" = "Permitir";
+"不允许" = "No permitir";
+"登录" = "Iniciar sesión";
+"用户名" = "Usuario";
+"密码" = "Contraseña";
+"“%@”要求输入用户名和密码。" = "“%@” requiere un nombre de usuario y una contraseña.";
+"用户名或密码不正确，请重试。" = "El usuario o la contraseña no son correctos. Inténtalo de nuevo.";
+"你与此网站的连接不是私密连接，输入的密码可能被他人看到。" = "Tu conexión con este sitio web no es privada. Otras personas podrían ver la contraseña que introduzcas.";
+"应用" = "Apps";
+
+/* 平台层：小应用、自动化 */
+"保存自己的数据" = "Guardar sus propios datos";
+"读取浏览记录、收藏和标签页" = "Leer historial, favoritos y pestañas";
+"管理标签页、收藏和浏览记录" = "Gestionar pestañas, favoritos e historial";
+"读取网页内容并代你点击、输入" = "Leer páginas y tocar o escribir por ti";
+"在网页中运行脚本" = "Ejecutar scripts en páginas web";
+"修改浏览器设置" = "Cambiar los ajustes del navegador";
+"安装和卸载小应用" = "Instalar y quitar miniapps";
+"点击“%@”" = "Tocar «%@»";
+"输入“%@”" = "Escribir «%@»";
+"按下 %@" = "Pulsar %@";
+"选择“%@”" = "Elegir «%@»";
+"滚动页面" = "Desplazar página";
+"等待“%@”" = "Esperar «%@»";
+"检查“%@”" = "Comprobar «%@»";
+"打开 %@" = "Abrir %@";
+"截图" = "Captura";
+"后退" = "Atrás";
+"UI 测试" = "Prueba de UI";
+"%@ 全部通过（%d/%d）" = "%@ superada (%d/%d)";
+"%@ 未通过（%d/%d）" = "%@ fallida (%d/%d)";
+"它只会保存自己的数据。" = "Solo guardará sus propios datos.";
+"它申请以下权限：\n%@" = "Solicita:\n%@";
+"更新“%@”？" = "¿Actualizar «%@»?";
+"安装“%@”？" = "¿Instalar «%@»?";
+"更新" = "Actualizar";
+"安装" = "Instalar";
+"卸载“%@”？" = "¿Quitar «%@»?";
+"它保存的数据会一起删除。" = "También se borrarán sus datos.";
+"卸载" = "Quitar";
+"实验室" = "Laboratorio";
+
+/* 网络插件 */
+"安装和管理网络改写插件" = "Instalar y gestionar complementos de reescritura de red";
+"插件" = "Complemento";
+"%d 条规则，其中 %d 个脚本。" = "%d reglas, %d de ellas scripts.";
+"它会解密并改写这些网站的流量（只对 Aether 里的网页生效）：" = "Descifrará y reescribirá el tráfico de estos sitios (solo en las páginas de Aether):";
+"等 %d 个" = "y %d más";
+"%d 行无法识别，会被忽略。" = "%d líneas no se reconocieron y se ignorarán.";
+"更新插件“%@”？" = "¿Actualizar el complemento «%@»?";
+"安装插件“%@”？" = "¿Instalar el complemento «%@»?";
+"删除插件“%@”？" = "¿Eliminar el complemento «%@»?";
+"新版本还要解密这些网站：" = "La nueva versión también descifra estos sitios:";
+"网络插件正在改写这个网站" = "Un complemento de red está reescribiendo este sitio";
+
+// 局域网开发（MCP）、小应用后端
+"允许“%@”使用新权限？" = "¿Permitir que «%@» use nuevos permisos?";
+"清空“%@”的数据？" = "¿Borrar los datos de «%@»?";
+"数据库和 KV 里的数据都会删除。" = "Se eliminarán todos los datos de su base de datos y KV.";
+"清空" = "Borrar";
+"个人热点" = "Punto de acceso personal";
+"局域网开发" = "Desarrollo en red local";
+"开发者" = "Desarrollador";
+"局域网开发（MCP）" = "Desarrollo en red local (MCP)";
+"状态" = "Estado";
+"运行中" = "En ejecución";
+"启动中…" = "Iniciando…";
+"最近调用" = "Última llamada";
+"地址" = "Direcciones";
+"没有可用的网络：连上 Wi-Fi 或 Tailscale" = "No hay red disponible: conéctate a Wi-Fi o Tailscale";
+"已复制命令" = "Comando copiado";
+"复制 Claude Code 命令" = "Copiar comando de Claude Code";
+"隐藏" = "Ocultar";
+"显示" = "Mostrar";
+"已复制" = "Copiado";
+"复制令牌" = "Copiar token";
+"重新生成令牌" = "Regenerar token";
+"令牌" = "Token";
+"电脑上的编程 Agent（如 Claude Code）可以通过 MCP 连到 Aether：直接写小应用、看日志、截图、操作网页。连上的 Agent 拥有 Aether 的全部能力，包括读取浏览记录，只在可信的网络里打开。Aether 在前台时才能连接，打开期间屏幕不会自动锁定。" = "Los agentes de programación de tu ordenador (como Claude Code) pueden conectarse a Aether por MCP para escribir miniapps, ver registros, hacer capturas y manejar páginas web. Un agente conectado tiene todas las capacidades de Aether, incluido leer tu historial, así que actívalo solo en redes de confianza. Solo funciona con Aether en primer plano y, mientras está activado, la pantalla no se bloquea sola.";
+"请求头带上 Authorization: Bearer <令牌>。重新生成后，已连接的 Agent 需要用新令牌重新添加。" = "Envía la cabecera Authorization: Bearer <token>. Tras regenerarlo, hay que volver a añadir los agentes conectados con el nuevo token.";
+"创建应用" = "Crear app";
+"我的应用" = "Mis apps";
+
+/* 局域网开放 */
+"在局域网里开放给其他设备访问" = "Compartir con dispositivos de la red local";
+"在局域网开放“%@”？" = "¿Compartir «%@» en la red local?";
+"同一个 Wi-Fi 里的设备输入配对码后，可以用浏览器访问这个小应用和它的文件。离开这个页面就会停止。" = "Los dispositivos de la misma Wi-Fi podrán abrir esta app y sus archivos en un navegador tras introducir el código de vinculación. Se detiene al salir de esta página.";
+"开放" = "Compartir";
+"已停止开放" = "Se ha dejado de compartir";
+"配对码不对" = "Código de vinculación incorrecto";
+"输入手机上 Aether 显示的 6 位配对码。" = "Introduce el código de 6 dígitos que muestra Aether en tu teléfono.";
+"连接" = "Conectar";
+
+// 开发者连接（授权、经服务器中转）
+"%@ 正在调试" = "%@ está depurando";
+"只能开发小应用" = "Solo miniapps";
+"完全控制" = "Control total";
+"局域网 Agent" = "Agente de red local";
+"开发者连接" = "Conexiones de desarrollador";
+"允许 Aether Studio 在这台手机上开发" = "Permitir que Aether Studio desarrolle en este iPhone";
+"它做的小应用" = "Miniapps que creó";
+"打开后，在 Studio 里说想要的工具，需要手机能力（局域网互传、遥控器、剪贴板、相册）时它会直接在这台手机上做本地小应用并调试。它只能改自己新建的小应用，碰不到浏览记录和其他网页；小应用要用的权限仍然会弹窗问你。Aether 在前台时才能连接。" = "Con esto activado, describe en Studio la herramienta que quieres. Si necesita funciones del teléfono (transferencia en red local, control remoto, portapapeles, fotos), Studio crea y depura una miniapp local directamente en este iPhone. Solo puede modificar las miniapps que creó y no accede a tu historial ni a otras páginas web; los permisos que pida la miniapp te seguirán preguntando. Solo se conecta mientras Aether está en primer plano.";
+"新建连接" = "Nueva conexión";
+"我的 Agent" = "Mi agente";
+"其他 Agent" = "Otros agentes";
+"给电脑上的 Claude Code 等 Agent 用，每个连接一个令牌，可以随时删掉。" = "Para agentes como Claude Code en tu ordenador. Cada conexión tiene su propio token y puedes eliminarla cuando quieras.";
+"局域网直连" = "Red local directa";
+"同一个 Wi-Fi 或 Tailscale 里的电脑直接连手机，不经过服务器。打开期间屏幕不会自动锁定。" = "Los ordenadores en la misma Wi-Fi o Tailscale se conectan directamente a este iPhone, sin pasar por el servidor. La pantalla no se bloqueará automáticamente mientras esté activado.";
+"未连接" = "Sin conectar";
+"连接中…" = "Conectando…";
+"已连接" = "Conectado";
+"先在 Aether 里打开 Studio 登录" = "Primero abre Studio en Aether e inicia sesión";
+"可经服务器连接" = "Puede conectarse a través del servidor";
+"上次使用 %@" = "Último uso %@";
+"权限" = "Permisos";
+"只能改它自己新建的小应用" = "Solo las miniapps que creó";
+"允许经 Aether 服务器连接" = "Permitir conexión a través del servidor de Aether";
+"完全控制能读浏览记录、操作任何网页（包括已登录的网站）、改设置。只给你自己信任的 Agent。" = "El control total puede leer tu historial, manejar cualquier página web (incluidos los sitios con sesión iniciada) y cambiar ajustes. Dáselo solo a agentes de confianza.";
+"能新建和调试小应用，网页操作只限这些小应用的标签页；小应用申请的权限仍然会弹窗问你。" = "Puede crear y depurar miniapps; las acciones en páginas web se limitan a las pestañas de esas miniapps. Los permisos que pidan las miniapps te seguirán preguntando.";
+"请求头带上 Authorization: Bearer <令牌>。重新生成后旧令牌立即失效。" = "Envía el encabezado Authorization: Bearer <token>. Al regenerarlo, el token anterior deja de funcionar de inmediato.";
+"Claude Code 命令" = "Comando de Claude Code";
+"经服务器（在哪都能连）" = "A través del servidor (funciona desde cualquier lugar)";
+"打开“局域网直连”或“允许经 Aether 服务器连接”后显示" = "Se muestra al activar “Red local directa” o “Permitir conexión a través del servidor de Aether”";
+"删除这个连接" = "Eliminar esta conexión";
+"删除后用这个令牌的 Agent 就连不上了" = "Los agentes que usen este token ya no podrán conectarse";
+"复制" = "Copiar";
+
+// 网页蓝牙
+"正在查找附近的设备…" = "Buscando dispositivos cercanos…";
+"蓝牙已关闭：在控制中心打开蓝牙" = "Bluetooth está desactivado: actívalo en el Centro de control";
+"Aether 没有蓝牙权限：到系统设置 → Aether 里打开蓝牙" = "Aether no tiene acceso a Bluetooth: actívalo en Ajustes → Aether";
+"这台设备不支持蓝牙" = "Este dispositivo no admite Bluetooth";
+"这个网页要求显示附近所有蓝牙设备。选中的设备会对它开放，以后可以再次连接。" = "Esta página pidió ver todos los dispositivos Bluetooth cercanos. El dispositivo que elijas se compartirá con ella y podrá volver a conectarse.";
+"选中的设备会对这个网页开放，以后可以再次连接。" = "El dispositivo que elijas se compartirá con esta página y podrá volver a conectarse.";
+"“%@”想连接蓝牙设备" = "“%@” quiere conectarse a un dispositivo Bluetooth";
+"未命名设备" = "Dispositivo sin nombre";
+"已连接到这台手机" = "Conectado a este iPhone";
+
+// 标签页置顶
+"置顶" = "Fijar";
+"取消置顶" = "No fijar";
+"关闭标签页" = "Cerrar pestaña";

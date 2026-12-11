@@ -308,10 +308,14 @@ final class BottomToolbarView: UIView {
         hostLabel.text = host.map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 } ?? L("搜索或输入网址")
         hostLabel.textColor = host == nil ? .secondaryLabel : .label
 
+        // 网络插件在改写这个网站：不再显示锁（证书是 Aether 自己签的），换成插件标记
+        let rewritten = tab?.url.map { RuleEngine.shared.touches($0) } ?? false
         let symbol: String? = if incognito {
             "eyeglasses"
         } else if host == nil {
             "magnifyingglass"
+        } else if rewritten {
+            "puzzlepiece.extension.fill"
         } else if tab?.url?.scheme == "https", tab?.webView.hasOnlySecureContent ?? false {
             "lock.fill"
         } else {
@@ -319,6 +323,8 @@ final class BottomToolbarView: UIView {
         }
         statusIcon.image = symbol.flatMap { UIImage(systemName: $0) }
         statusIcon.isHidden = symbol == nil
+        statusIcon.tintColor = rewritten && !incognito ? .systemTeal : .secondaryLabel
+        statusIcon.accessibilityLabel = rewritten ? L("网络插件正在改写这个网站") : nil
 
         let loading = tab?.webView.isLoading ?? false
         reloadButton.configuration?.image = UIImage(systemName: loading ? "xmark" : "arrow.clockwise")
@@ -424,6 +430,17 @@ extension NSLayoutConstraint {
 final class StartView: UIView {
     var onSearch: (() -> Void)?
     var onHistory: (() -> Void)?
+    /// 搜索框下面的“创建应用”：打开写应用的 Agent（Aether Studio）
+    var onCreateApp: (() -> Void)?
+    var onProfileSwitch: ((UUID) -> Void)? {
+        get { profileButton.onSwitch }
+        set { profileButton.onSwitch = newValue }
+    }
+    /// true = 新建，false = 管理
+    var onProfileManage: ((Bool) -> Void)? {
+        get { profileButton.onManage }
+        set { profileButton.onManage = newValue }
+    }
     /// 底部切换器：true = 无痕
     var onModeChange: ((Bool) -> Void)?
     var onOpenApp: ((URL) -> Void)? {
@@ -445,14 +462,17 @@ final class StartView: UIView {
     private let titleLabel = UILabel()
     private let noteLabel = UILabel()
     private var search: UIButton!
+    private var createButton: UIButton!
     private let historyButton = Glass.circleButton("clock.arrow.circlepath", size: 44)
+    /// 左上角：当前个人资料的头像（多个个人资料时带名字）
+    private let profileButton = ProfileButton()
     private let modeSwitch = ModeSwitch()
 
     /// 地址输入框弹出时隐藏，免得透过玻璃叠在一起
     var isSearchButtonHidden = false {
         didSet {
             UIView.animate(withDuration: 0.2) {
-                for v in [self.search, self.modeSwitch, self.historyButton] as [UIView] { v.alpha = self.isSearchButtonHidden ? 0 : 1 }
+                for v in [self.search, self.createButton, self.modeSwitch, self.historyButton, self.profileButton] as [UIView] { v.alpha = self.isSearchButtonHidden ? 0 : 1 }
             }
         }
     }
@@ -460,7 +480,7 @@ final class StartView: UIView {
     override var isHidden: Bool {
         didSet {
             space.isPaused = isHidden || window == nil
-            if isHidden { home.reset() }
+            if isHidden { home.reset() } else if oldValue { MyApps.sync() }
         }
     }
 
@@ -507,6 +527,21 @@ final class StartView: UIView {
         config.baseForegroundColor = UIColor(white: 1, alpha: 0.75)
         search = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in self?.onSearch?() })
 
+        var create: UIButton.Configuration
+        if #available(iOS 26.0, *) { create = .glass() } else { create = .gray() }
+        create.cornerStyle = .capsule
+        create.title = L("创建应用")
+        create.image = UIImage(named: "AgentMark")?.withRenderingMode(.alwaysOriginal)
+        create.imagePadding = 6
+        create.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 18)
+        create.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+            var a = $0
+            a.font = .systemFont(ofSize: 15, weight: .semibold)
+            return a
+        }
+        create.baseForegroundColor = .white
+        createButton = UIButton(configuration: create, primaryAction: UIAction { [weak self] _ in self?.onCreateApp?() })
+
         historyButton.addAction(UIAction { [weak self] _ in self?.onHistory?() }, for: .primaryActionTriggered)
         historyButton.accessibilityLabel = L("历史记录")
 
@@ -517,7 +552,7 @@ final class StartView: UIView {
 
         // 首页内容放在第 0 屏里，跟着翻页滑走；模式切换器固定在底部
         let page = home.startPage
-        for v in [hero, titleLabel, noteLabel, search, historyButton] as [UIView] {
+        for v in [hero, titleLabel, noteLabel, search, createButton, historyButton, profileButton] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             page.addSubview(v)
         }
@@ -540,9 +575,17 @@ final class StartView: UIView {
             search.centerXAnchor.constraint(equalTo: page.centerXAnchor),
             search.widthAnchor.constraint(equalToConstant: 280),
             search.heightAnchor.constraint(equalToConstant: 50),
+            createButton.topAnchor.constraint(equalTo: search.bottomAnchor, constant: 14),
+            createButton.centerXAnchor.constraint(equalTo: page.centerXAnchor),
+            createButton.heightAnchor.constraint(equalToConstant: 42),
 
             historyTop,
             historyButton.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -16),
+            profileButton.centerYAnchor.constraint(equalTo: historyButton.centerYAnchor),
+            profileButton.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 16),
+            profileButton.heightAnchor.constraint(equalToConstant: 44),
+            profileButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            profileButton.trailingAnchor.constraint(lessThanOrEqualTo: historyButton.leadingAnchor, constant: -12),
 
             modeSwitch.centerXAnchor.constraint(equalTo: centerXAnchor),
             modeSwitch.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -24),
@@ -581,6 +624,10 @@ final class StartView: UIView {
         modeSwitch.setIncognito(incognito, animated: false)
         space.isMonochrome = incognito
         historyButton.isHidden = incognito
+        // 无痕里不放：Studio 的登录要留在普通个人资料里
+        createButton.isHidden = incognito
+        // 无痕标签页不属于任何个人资料
+        profileButton.isHidden = incognito
         home.reset()
         titleLabel.text = incognito ? L("无痕浏览") : "Aether"
         noteLabel.text = incognito

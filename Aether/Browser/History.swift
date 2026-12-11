@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 浏览历史（只记普通标签页）。存在 Application Support/history.json
+/// 浏览历史（只记普通标签页）。存在 Application Support/history.json，其他个人资料是 history-<id>.json
 final class HistoryStore: ObservableObject {
     static let shared = HistoryStore()
 
@@ -15,18 +15,41 @@ final class HistoryStore: ObservableObject {
 
     private static let limit = 3000
     private var saveTask: Task<Void, Never>?
+    /// 正在显示的个人资料（切换后还没保存的记录要写回原来的文件）
+    private var suffix = ProfileStore.shared.current.suffix
 
-    private static var fileURL: URL {
+    private static func fileURL(suffix: String) -> URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("history.json")
+        return dir.appendingPathComponent("history\(suffix).json")
     }
 
     private init() {
-        if let data = try? Data(contentsOf: Self.fileURL),
+        load()
+    }
+
+    private func load() {
+        if let data = try? Data(contentsOf: Self.fileURL(suffix: suffix)),
            let saved = try? JSONDecoder().decode([Entry].self, from: data) {
             entries = saved
+        } else {
+            entries = []
         }
+    }
+
+    /// 切换个人资料后调用：先把上一个的记录存好，再读当前的
+    func reload() {
+        if saveTask != nil {
+            saveTask?.cancel()
+            saveTask = nil
+            try? JSONEncoder().encode(entries).write(to: Self.fileURL(suffix: suffix), options: .atomic)
+        }
+        suffix = ProfileStore.shared.current.suffix
+        load()
+    }
+
+    static func deleteData(suffix: String) {
+        try? FileManager.default.removeItem(at: fileURL(suffix: suffix))
     }
 
     func record(url: URL, title: String?) {
@@ -67,11 +90,13 @@ final class HistoryStore: ObservableObject {
     private func scheduleSave() {
         saveTask?.cancel()
         let snapshot = entries
+        let url = Self.fileURL(suffix: suffix)
         saveTask = Task {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             let data = try? JSONEncoder().encode(snapshot)
-            try? data?.write(to: Self.fileURL, options: .atomic)
+            try? data?.write(to: url, options: .atomic)
+            saveTask = nil
         }
     }
 }

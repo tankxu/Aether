@@ -1,2 +1,5 @@
 "NSCameraUsageDescription" = "網頁請求使用相機時需要此權限。";
 "NSMicrophoneUsageDescription" = "網頁請求使用麥克風時需要此權限。";
+"NSSpeechRecognitionUsageDescription" = "網頁要求語音輸入時，需要此權限把你說的話轉成文字。";
+"NSLocalNetworkUsageDescription" = "電腦需要透過區域網路連線 Aether：用於「區域網路開發」，以及在 Wi-Fi 裡開放的小應用。";
+"NSBluetoothAlwaysUsageDescription" = "網頁或小應用請求連接藍牙裝置（如手環、開發板）時需要此權限。";

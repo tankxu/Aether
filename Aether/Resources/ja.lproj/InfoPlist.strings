@@ -1,2 +1,5 @@
 "NSCameraUsageDescription" = "Webページがカメラを使用する場合に必要です。";
 "NSMicrophoneUsageDescription" = "Webページがマイクを使用する場合に必要です。";
+"NSSpeechRecognitionUsageDescription" = "Webサイトが音声入力を求めたときに、話した内容を文字に変換するために必要です。";
+"NSLocalNetworkUsageDescription" = "コンピュータからローカルネットワーク経由で Aether に接続するために使います（ローカルネットワーク開発、Wi-Fi で公開したアプリ）。";
+"NSBluetoothAlwaysUsageDescription" = "Webページやミニアプリが Bluetooth デバイス（リストバンドや開発ボードなど）への接続を求める場合に必要です。";

@@ -7,6 +7,10 @@ final class Tab: NSObject, Identifiable {
     let isIncognito: Bool
     var snapshot: UIImage?
     var prefersDesktop = false
+    /// 置顶：排在标签页列表最前面，“全部关闭”不关它
+    var isPinned = false
+    /// 网页铺到状态栏下面（Studio、小应用这类自己处理 safe-area 的页面），状态栏不再单独垫一块底色
+    var fullBleed = false
     /// 用户在这个标签页里手动打开 / 关闭了翻译；nil 时跟随“自动翻译此网站”。导航后保持（和 Chrome 一样）
     var translationOverride: Bool?
     /// 主框架文档的 MIME 类型（记下对应网址：从缓存后退时不会重新收到响应）
@@ -30,8 +34,14 @@ final class Tab: NSObject, Identifiable {
     ]
     var onUpdate: ((Tab) -> Void)?
 
+    /// 浏览器自己发起的加载（地址栏、主屏幕、恢复会话）：打开小应用只认这种，网页不能把人带进小应用
+    var nativeLoad: URL?
+
     /// 恢复会话时不立刻加载，等第一次切到这个标签页再加载
     private var pendingURL: URL?
+    /// 最近一次显示的网址：网页进程被系统回收后 webView.url 会变成 nil，重新加载失败时一直是 nil，
+    /// 没有它这个标签页就成了空白页，保存会话时被丢掉
+    private var lastURL: URL?
     private var pendingTitle: String?
     private var observations: [NSKeyValueObservation] = []
 
@@ -54,12 +64,13 @@ final class Tab: NSObject, Identifiable {
             // WKWebView 的 KVO 都在主线程触发
             MainActor.assumeIsolated {
                 guard let self else { return }
+                if let url = self.webView.url { self.lastURL = url }
                 self.onUpdate?(self)
             }
         }
     }
 
-    var url: URL? { webView.url ?? pendingURL }
+    var url: URL? { webView.url ?? lastURL ?? pendingURL }
 
     var isBlank: Bool {
         guard let url else { return true }
@@ -85,12 +96,31 @@ final class Tab: NSObject, Identifiable {
     func activate() {
         guard let url = pendingURL else { return }
         pendingURL = nil
+        nativeLoad = url
         webView.load(URLRequest(url: url))
     }
 
     func load(_ url: URL) {
         pendingURL = nil
         pendingTitle = nil
+        nativeLoad = url
         webView.load(URLRequest(url: url))
+    }
+
+    /// 关闭标签页：网页要真的停下来。只从列表里拿掉的话，网页视图还可能被别处留着（视图层级、没跑完的回调），
+    /// 视频会在后台接着放，而且再也没有地方能关
+    func tearDown() {
+        onUpdate = nil
+        observations = []
+        pendingURL = nil
+        webView.stopLoading()
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
+        webView.pauseAllMediaPlayback()
+        // 画中画 / 元素全屏
+        webView.closeAllMediaPresentations()
+        webView.removeFromSuperview()
+        // 换成空白页，页面里的音频（Web Audio 等）、定时器一并结束
+        webView.load(URLRequest(url: URL(string: "about:blank")!))
     }
 }

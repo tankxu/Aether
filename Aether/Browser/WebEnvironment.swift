@@ -2,7 +2,7 @@ import UIKit
 import WebKit
 
 /// 标签页的 WebKit 配置工厂。
-/// 普通标签页用默认数据存储；无痕标签页共用一个内存存储，全部关闭后丢弃。
+/// 普通标签页用当前个人资料的数据存储；无痕标签页共用一个内存存储，全部关闭后丢弃。
 /// 每个标签页有自己的 WKUserContentController，这样广告过滤可以按网站单独开关（白名单）。
 /// target=_blank 打开的新标签页沿用打开者的配置，也就共用它的 controller。
 final class WebEnvironment {
@@ -56,11 +56,19 @@ final class WebEnvironment {
         if let translator {
             controller.addScriptMessageHandler(WeakReplyHandler(translator), contentWorld: PageTranslator.world, name: PageTranslator.messageName)
         }
-        ContentBlocker.shared.register(controller, baseScripts: [playerScript, chromeScript, translateScript].compactMap { $0 })
+        WebSpeech.shared.register(controller)
+        WebBluetooth.shared.register(controller)
+        // 小应用的 window.aether（只在 aether-app:// 页面生效，原生一侧再校验来源）
+        MiniAppBridge.shared.register(controller)
+        ContentBlocker.shared.register(controller, baseScripts: [playerScript, chromeScript, translateScript, MiniAppBridge.shared.script].compactMap { $0 }
+                                       + WebSpeech.shared.scripts + WebBluetooth.shared.scripts)
 
         let config = WKWebViewConfiguration()
         config.userContentController = controller
-        config.websiteDataStore = incognito ? currentIncognitoStore() : .default()
+        config.websiteDataStore = incognito ? currentIncognitoStore() : ProfileStore.shared.dataStore
+        // 有改写插件时每个数据存储（个人资料、无痕）都要接上代理
+        Self.stores.add(config.websiteDataStore)
+        config.websiteDataStore.proxyConfigurations = PluginStore.shared.proxyConfigurations
         config.allowsInlineMediaPlayback = true
         config.allowsPictureInPictureMediaPlayback = true
         // 元素全屏只由 aether-player.js 在接管后调用，为了让系统能在离开 App 时自动画中画
@@ -68,6 +76,7 @@ final class WebEnvironment {
         config.mediaTypesRequiringUserActionForPlayback = .audio
         config.defaultWebpagePreferences.preferredContentMode = .mobile
         config.applicationNameForUserAgent = Self.safariUserAgentSuffix
+        config.setURLSchemeHandler(MiniAppSchemeHandler.shared, forURLScheme: MiniAppStore.scheme)
         return config
     }
 
@@ -81,6 +90,14 @@ final class WebEnvironment {
         webView.isInspectable = true
         #endif
         return webView
+    }
+
+    /// 用过的数据存储（弱引用）：插件开关时一起改代理
+    private static let stores = NSHashTable<WKWebsiteDataStore>.weakObjects()
+
+    static func applyProxy() {
+        let proxies = PluginStore.shared.proxyConfigurations
+        for store in stores.allObjects { store.proxyConfigurations = proxies }
     }
 
     func dropIncognitoStore() {
@@ -116,9 +133,9 @@ final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 
 /// 带回复的消息处理同样用弱代理
 final class WeakReplyHandler: NSObject, WKScriptMessageHandlerWithReply {
-    private weak var target: PageTranslator?
+    private weak var target: WKScriptMessageHandlerWithReply?
 
-    init(_ target: PageTranslator) {
+    init(_ target: WKScriptMessageHandlerWithReply) {
         self.target = target
     }
 

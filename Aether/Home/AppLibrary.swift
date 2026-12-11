@@ -1,3 +1,4 @@
+import Combine
 import UIKit
 import WebKit
 
@@ -33,7 +34,7 @@ enum HomeItem: Codable, Hashable, Identifiable {
     }
 }
 
-/// 应用列表：若干屏，每屏最多 capacity 个，存在 Application Support/apps.json
+/// 应用列表：若干屏，每屏最多 capacity 个，存在 Application Support/apps.json（其他个人资料是 apps-<id>.json）
 final class AppLibrary {
     static let shared = AppLibrary()
     /// 每屏容量：手机 4 × 5；iPad 30 个，竖屏 6 × 5、横屏 10 × 3（容量不变，转屏不用重新分屏）
@@ -45,15 +46,43 @@ final class AppLibrary {
     }
 
     private(set) var pages: [[HomeItem]] = [[]]
-    var onChange: (() -> Void)?
+    /// 内容变了（首页和标签页界面里的应用列表都在听）
+    let changes = PassthroughSubject<Void, Never>()
 
-    private static var fileURL: URL {
+    private static var fileURL: URL { fileURL(suffix: ProfileStore.shared.current.suffix) }
+
+    private static func fileURL(suffix: String) -> URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("apps.json")
+        return dir.appendingPathComponent("apps\(suffix).json")
     }
 
     private init() {
+        load()
+    }
+
+    /// 切换个人资料后读当前的收藏
+    func reload() {
+        load()
+        changes.send()
+    }
+
+    /// 删除个人资料：收藏文件和它们的图标
+    static func deleteData(suffix: String) {
+        let url = fileURL(suffix: suffix)
+        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([[HomeItem]].self, from: data) {
+            for item in saved.flatMap({ $0 }) {
+                switch item {
+                case .app(let a): AppIconStore.shared.remove(a.id)
+                case .folder(let f): f.apps.forEach { AppIconStore.shared.remove($0.id) }
+                }
+            }
+        }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private func load() {
+        pages = [[]]
         if let data = try? Data(contentsOf: Self.fileURL),
            let saved = try? JSONDecoder().decode([[HomeItem]].self, from: data) {
             pages = Self.normalized(saved)
@@ -66,6 +95,39 @@ final class AppLibrary {
                 .app(WebApp(title: "Reddit", url: "https://www.reddit.com/")),
             ]])
         }
+        seedBuiltInApps()
+        MyApps.seedIfNeeded(self)
+    }
+
+    /// 内置小应用（实验室）每个个人资料放一次到主屏幕：一个文件夹，用户删了不再补回
+    /// 内置小应用第一次出现时放进“实验室”文件夹（之后用户删掉也不再加回来）
+    private func seedBuiltInApps() {
+        let key = "miniapps.seededIDs" + ProfileStore.shared.current.suffix
+        var seeded = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+        // 旧版本只记了“放过”：当时的内置应用都算放过
+        if seeded.isEmpty, UserDefaults.standard.bool(forKey: "miniapps.seeded" + ProfileStore.shared.current.suffix) {
+            seeded = ["console", "insights", "maker", "ui-lab"]
+        }
+        let fresh = MiniAppStore.shared.builtIn.filter { !seeded.contains($0.id) }
+        guard !fresh.isEmpty else { return }
+        UserDefaults.standard.set(Array(seeded.union(fresh.map(\.id))).sorted(), forKey: key)
+        let apps = fresh.filter { !contains(url: $0.url) }.map { WebApp(title: $0.name, url: $0.url.absoluteString) }
+        guard !apps.isEmpty else { return }
+        var p = pages
+        if p.isEmpty { p = [[]] }
+        let lab = L("实验室")
+        for (i, page) in p.enumerated() {
+            for (j, item) in page.enumerated() {
+                if case .folder(var f) = item, f.name == lab {
+                    f.apps += apps
+                    p[i][j] = .folder(f)
+                    return commit(p)
+                }
+            }
+        }
+        let folder = HomeItem.folder(AppFolder(name: lab, apps: apps))
+        if let i = p.firstIndex(where: { $0.count < Self.capacity }) { p[i].append(folder) } else { p.append([folder]) }
+        commit(p)
     }
 
     var allApps: [WebApp] {
@@ -179,7 +241,7 @@ final class AppLibrary {
     private func commit(_ newPages: [[HomeItem]]) {
         pages = Self.normalized(newPages)
         if let data = try? JSONEncoder().encode(pages) { try? data.write(to: Self.fileURL, options: .atomic) }
-        onChange?()
+        changes.send()
     }
 
     /// 溢出的往后一屏挤、空文件夹解散、空屏移除（至少保留一屏）
@@ -234,6 +296,15 @@ final class AppIconStore: ObservableObject {
 
     func image(for app: WebApp) -> UIImage {
         if let image = memory.object(forKey: app.id.uuidString as NSString) { return image }
+        // 小应用用 manifest 里的图标
+        if let image = MiniAppStore.shared.icon(for: URL(string: app.url)) {
+            memory.setObject(image, forKey: app.id.uuidString as NSString)
+            return image
+        }
+        if let image = MyApps.icon(for: app) {
+            memory.setObject(image, forKey: app.id.uuidString as NSString)
+            return image
+        }
         if let image = Self.bundledIcon(for: app) {
             memory.setObject(image, forKey: app.id.uuidString as NSString)
             return image
@@ -261,6 +332,27 @@ final class AppIconStore: ObservableObject {
         guard let source = UIImage(named: asset) else { return nil }
         return compose(.init(image: source, kind: asset == "DefaultGoogle" ? .large : .appleTouch,
                              background: .white, name: nil), tint: .clear)
+    }
+
+    /// 图标来源变了（例如更新了小应用）：清掉缓存，全部重画
+    func invalidate() {
+        memory.removeAllObjects()
+        revision += 1
+    }
+
+    /// SF Symbol 放在渐变底板上（小应用的图标）
+    static func symbolIcon(_ symbol: String, colors: [UIColor]) -> UIImage {
+        renderer().image { ctx in
+            let cg = ctx.cgContext
+            let stops = colors.count == 1 ? [colors[0], colors[0]] : colors
+            let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops.map(\.cgColor) as CFArray, locations: nil)!
+            cg.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: side * 0.4, y: side), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            let config = UIImage.SymbolConfiguration(pointSize: side * 0.42, weight: .semibold)
+            guard let glyph = UIImage(systemName: symbol, withConfiguration: config) ?? UIImage(systemName: "app.dashed", withConfiguration: config) else { return }
+            let tinted = glyph.withTintColor(.white, renderingMode: .alwaysOriginal)
+            let size = tinted.size
+            tinted.draw(in: CGRect(x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width, height: size.height))
+        }
     }
 
     func remove(_ id: UUID) {
@@ -301,7 +393,7 @@ final class AppIconStore: ObservableObject {
 
     /// 没打开网页时重新抓图标（升级图标规则后给已有收藏刷新一次）
     func refresh(_ app: WebApp) {
-        guard let page = URL(string: app.url) else { return }
+        guard let page = URL(string: app.url), page.scheme != MiniAppStore.scheme else { return }
         Task { [weak self] in
             guard let result = await AppIconFetcher.fetch(page: page) else { return }
             self?.store(result, for: app, tint: .clear)

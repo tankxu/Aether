@@ -3,11 +3,13 @@ import SwiftUI
 struct SettingsView: View {
     var onAdBlockChange: () -> Void
     var onTranslationChange: () -> Void
+    var onSwitchProfile: (UUID) -> Void
     var onClearData: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsKey.searchEngine) private var searchEngine = SearchEngine.google.rawValue
     @ObservedObject private var blocker = ContentBlocker.shared
+    @ObservedObject private var profiles = ProfileStore.shared
     @AppStorage(SettingsKey.autoRotate) private var autoRotate = true
     @AppStorage(SettingsKey.alwaysShowProgress) private var alwaysShowProgress = false
     @AppStorage(SettingsKey.autoPiP) private var autoPiP = true
@@ -33,6 +35,17 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink {
+                        ProfilesView(onSwitch: onSwitchProfile, embedded: true)
+                    } label: {
+                        HStack(spacing: 12) {
+                            AvatarImage(profile: profiles.current, size: 36)
+                            LabeledContent(L("个人资料"), value: profiles.current.name)
+                        }
+                    }
+                }
+
                 Section(L("搜索")) {
                     Picker(L("搜索引擎"), selection: $searchEngine) {
                         ForEach(SearchEngine.allCases) { Text($0.name).tag($0.rawValue) }
@@ -105,6 +118,16 @@ struct SettingsView: View {
                     }
                 } footer: {
                     Text(L("在工具栏菜单里选“在此网站禁止跳转 App”，该网站的链接就只在浏览器里打开，不会跳到 YouTube 等 App。"))
+                }
+
+                Section {
+                    NavigationLink {
+                        DevServerSettingsView()
+                    } label: {
+                        LabeledContent(L("开发者连接"), value: DevGrants.shared.grants.isEmpty && !DevServer.shared.isEnabled ? L("已关闭") : L("已开启"))
+                    }
+                } header: {
+                    Text(L("开发者"))
                 }
 
                 Section(L("隐私")) {

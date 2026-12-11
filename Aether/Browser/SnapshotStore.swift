@@ -2,9 +2,12 @@ import UIKit
 
 /// 标签页缩略图：普通标签页按网址存到 Caches/TabSnapshots（重启后恢复的标签页也有画面），无痕只放内存
 enum SnapshotStore {
-    private static var directory: URL {
+    /// 每个个人资料一个目录（prune 只认得自己的标签页）
+    private static var directory: URL { directory(suffix: ProfileStore.shared.current.suffix) }
+
+    private static func directory(suffix: String) -> URL {
         let url = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("TabSnapshots", isDirectory: true)
+            .appendingPathComponent("TabSnapshots" + suffix, isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
@@ -48,5 +51,9 @@ enum SnapshotStore {
                 try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
             }
         }
+    }
+
+    static func deleteData(suffix: String) {
+        try? FileManager.default.removeItem(at: directory(suffix: suffix))
     }
 }

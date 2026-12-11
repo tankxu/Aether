@@ -28,7 +28,7 @@ final class PlayerOverlayView: UIView, UIGestureRecognizerDelegate {
     private let cornerStack = UIStackView()
     private let progress = ProgressBarView()
 
-    private var state: PlayerState?
+    private(set) var state: PlayerState?
     private var stateStamp: CFTimeInterval = 0
     private var displayLink: CADisplayLink?
 

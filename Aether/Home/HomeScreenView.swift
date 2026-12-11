@@ -16,6 +16,12 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     let scrollView = UIScrollView()
     /// 第 0 屏，StartView 把首页内容放在这里
     let startPage = UIView()
+    /// false：只有应用列表，没有首页那一屏（标签页界面里的“应用”）
+    private let showsStartPage: Bool
+    /// 应用列表前面有几屏
+    private var lead: Int { showsStartPage ? 1 : 0 }
+    /// 嵌在 SwiftUI 里时由外面给出四周要让开的距离（导航栏、底部按钮），不给就用安全区
+    var layoutInsets: UIEdgeInsets? { didSet { setNeedsLayout() } }
 
     private final class GridPage: UIView {
         let canvas = UIView()
@@ -72,6 +78,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     private var drag: Drag?
     private var folderOverlay: FolderOverlayView?
     private var iconSubscription: AnyCancellable?
+    private var librarySubscription: AnyCancellable?
 
     private var grid: (columns: Int, rows: Int) { AppLibrary.grid(landscape: bounds.width > bounds.height) }
     private var columns: Int { grid.columns }
@@ -79,14 +86,15 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     /// 上次排版时的列数；iPad 转屏后列数变了要重新摆图标
     private var renderedColumns = 0
 
-    override init(frame: CGRect) {
+    init(showsStartPage: Bool = true) {
+        self.showsStartPage = showsStartPage
         var config: UIButton.Configuration
         if #available(iOS 26.0, *) { config = .glass() } else { config = .gray() }
         config.title = L("完成")
         config.cornerStyle = .capsule
         config.baseForegroundColor = .white
         doneButton = UIButton(configuration: config)
-        super.init(frame: frame)
+        super.init(frame: .zero)
 
         scrollView.isPagingEnabled = true
         scrollView.showsHorizontalScrollIndicator = false
@@ -94,7 +102,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.delegate = self
         addSubview(scrollView)
-        scrollView.addSubview(startPage)
+        if showsStartPage { scrollView.addSubview(startPage) }
 
         pageControl.hidesForSinglePage = true
         pageControl.addAction(UIAction { [weak self] _ in self?.pageControlChanged() }, for: .valueChanged)
@@ -110,7 +118,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         emptyHint.font = .systemFont(ofSize: 14)
         emptyHint.textColor = UIColor(white: 1, alpha: 0.55)
 
-        AppLibrary.shared.onChange = { [weak self] in self?.libraryChanged() }
+        librarySubscription = AppLibrary.shared.changes.sink { [weak self] in self?.libraryChanged() }
         iconSubscription = AppIconStore.shared.$revision.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.iconViews.values.forEach { $0.refresh() } }
         }
@@ -124,7 +132,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     private var pageWidth: CGFloat { max(bounds.width, 1) }
 
     private var currentAppPage: Int {
-        max(0, min(pages.count - 1, Int((scrollView.contentOffset.x / pageWidth).rounded()) - 1))
+        max(0, min(pages.count - 1, Int((scrollView.contentOffset.x / pageWidth).rounded()) - lead))
     }
 
     override func layoutSubviews() {
@@ -132,15 +140,16 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         let w = bounds.width, h = bounds.height
         let wasPage = scrollView.bounds.width > 0 ? (scrollView.contentOffset.x / scrollView.bounds.width).rounded() : 0
         scrollView.frame = bounds
-        scrollView.contentSize = CGSize(width: w * CGFloat(1 + gridPages.count), height: h)
+        scrollView.contentSize = CGSize(width: w * CGFloat(lead + gridPages.count), height: h)
         if !scrollView.isDragging && !scrollView.isDecelerating { scrollView.contentOffset.x = wasPage * w }
         startPage.frame = CGRect(x: 0, y: 0, width: w, height: h)
 
-        let safe = safeAreaInsets
+        let safe = layoutInsets ?? safeAreaInsets
         // 从下往上：模式切换器（固定）→ 页码圆点（固定）→ 搜索框（每屏一个，跟着滑）→ 图标网格
+        // 没有首页那一屏时，最下面没有模式切换器
         let switchTop = h - safe.bottom - 24 - ModeSwitch.size.height
         pageControl.sizeToFit()
-        pageControl.center = CGPoint(x: w / 2, y: switchTop - 30)
+        pageControl.center = CGPoint(x: w / 2, y: showsStartPage ? switchTop - 30 : h - safe.bottom - 22)
         let searchHeight: CGFloat = 48
         let searchY = pageControl.frame.minY - 10 - searchHeight
         let top = safe.top + 60
@@ -150,7 +159,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         let maxScale: CGFloat = traitCollection.userInterfaceIdiom == .pad ? 1.3 : 1
         let scale = min(maxScale, available.width / canvasSize.width, available.height / canvasSize.height)
         for (i, page) in gridPages.enumerated() {
-            page.frame = CGRect(x: w * CGFloat(i + 1), y: 0, width: w, height: h)
+            page.frame = CGRect(x: w * CGFloat(i + lead), y: 0, width: w, height: h)
             page.scale = scale
             page.canvas.bounds = CGRect(origin: .zero, size: canvasSize)
             page.canvas.center = CGPoint(x: w / 2, y: top + canvasSize.height * scale / 2)
@@ -229,7 +238,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
             view.removeFromSuperview()
             iconViews[id] = nil
         }
-        pageControl.numberOfPages = 1 + pages.count
+        pageControl.numberOfPages = lead + pages.count
         emptyHint.isHidden = pages.contains { !$0.isEmpty } || drag != nil
         updatePageControl()
     }
@@ -281,7 +290,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
 
     private func updatePageControl() {
         pageControl.currentPage = Int((scrollView.contentOffset.x / pageWidth).rounded())
-        let onApps = scrollView.contentOffset.x > pageWidth * 0.5
+        let onApps = !showsStartPage || scrollView.contentOffset.x > pageWidth * 0.5
         UIView.animate(withDuration: 0.2) { self.doneButton.alpha = self.isEditing && onApps ? 1 : 0 }
         doneButton.isUserInteractionEnabled = isEditing && onApps
         // 编辑时隐藏搜索框，免得拖图标时误触
@@ -472,7 +481,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
             drag.gap = (target, self.pages[target].count)
             self.render(animated: true)
             UIView.animate(withDuration: 0.35, delay: 0, options: [.curveEaseInOut], animations: {
-                self.scrollView.contentOffset.x = CGFloat(target + 1) * self.pageWidth
+                self.scrollView.contentOffset.x = CGFloat(target + self.lead) * self.pageWidth
             }, completion: { _ in
                 self.moveDrag(to: drag.lastLocation)
             })
@@ -507,7 +516,7 @@ final class HomeScreenView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         AppLibrary.shared.setPages(pages)
         pages = AppLibrary.shared.pages
         render(animated: true)
-        let lastPage = CGFloat(pages.count) * pageWidth
+        let lastPage = CGFloat(pages.count - 1 + lead) * pageWidth
         if scrollView.contentOffset.x > lastPage { scrollView.setContentOffset(CGPoint(x: lastPage, y: 0), animated: true) }
 
         // 幽灵图标飞到落点
