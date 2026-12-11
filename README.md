@@ -2,7 +2,37 @@
 
 一个追求沉浸感的 iOS 浏览器：界面几乎不存在，内容铺满屏幕。支持 iPhone 和 iPad。
 
-浏览器之外，Aether 还能装小应用：一个目录（`index.html` + `manifest.json`，可选 Cloudflare Workers 格式的后端）就是一个应用，通过 `window.aether` 调用浏览器能力；电脑上的编程 Agent 可以经 MCP 直接把应用写进手机。
+它也是一个在手机上 Vibe Coding 的工具：说一句想要什么，Agent 就把小工具、小游戏写好，装进 Aether 直接用。
+
+## 在手机上做自己的应用
+
+做出来的东西不是 App，用起来像 App：不用折腾 PWA、添加到主屏幕，打开就是全屏的应用。能力也接近原生：连接蓝牙设备、给内网服务发 HTTP 请求、在手机上当局域网多人游戏的主机。
+
+- **不需要服务器和域名**：应用默认就装在手机本地，平台关了也照样能用；要分享给别人时，可以托管到 Aether 云端
+- **兼容 Cloudflare**：应用格式就是 Cloudflare Workers（静态文件 + 后端 + D1 / KV），同一个目录可以原样 `wrangler deploy`
+- **从开发到日常使用都在手机上**：在 Aether Studio 里对话、预览、改版本，做好的应用出现在首页的 My Apps 里；也可以让电脑上的 Claude Code 等经 MCP 直接写进手机
+
+以下为 iPhone 真机实拍。
+
+**用 Aether Studio 做一个计数器**：一句话加上数据导出和三种自动计数（拍篮球听声音、跳绳用运动传感器、仰卧起坐用摄像头），右边是做好的应用。
+
+| Studio 对话 | 做好的计数器 |
+| --- | --- |
+| <img src="docs/screenshots/studio-chat.jpg" alt="Aether Studio 对话界面：让 Agent 给计数器加数据导出和自动计数，模型为 Claude Opus 5.5" width="280"> | <img src="docs/screenshots/app-tally-counter.jpg" alt="拟物风格的数字计数器小应用，液晶屏显示计数和计时" width="280"> |
+
+**更多案例**：
+
+| 蓝牙调试 | 三星电视遥控 | 传输助手 |
+| --- | --- | --- |
+| <img src="docs/screenshots/app-ble-debug.jpg" alt="蓝牙调试小应用连接 WHOOP 手环，读取设备信息特征" width="240"> | <img src="docs/screenshots/app-tv-remote.jpg" alt="三星电视遥控小应用：方向键、音量、频道和常用应用" width="240"> | <img src="docs/screenshots/app-transfer.jpg" alt="传输助手：电脑扫码或输入地址和配对码，与手机互传文字和文件" width="240"> |
+| 用标准 Web Bluetooth 连 BLE 设备，读写特征、看通知 | 在同一 Wi-Fi 里直接给电视发请求，不用官方 App | 手机开局域网服务，电脑浏览器打开就能互传文件，不经过云端 |
+
+| 德州扑克 | 多人贪吃蛇 | 番茄钟 |
+| --- | --- | --- |
+| <img src="docs/screenshots/app-holdem.jpg" alt="德州扑克小应用：邀请朋友扫码入座的二维码和配对码" width="240"> | <img src="docs/screenshots/app-snake.jpg" alt="多人贪吃蛇小应用：8 条蛇同场的排行榜" width="240"> | <img src="docs/screenshots/app-pomodoro.jpg" alt="番茄钟小应用：25 分钟专注计时" width="240"> |
+| 手机当主机，同一 Wi-Fi 的朋友扫码入座；人不够有机器人 | 手机开房间，朋友用浏览器扫码加入一起抢食物 | 日常小工具，几句话就做好 |
+
+技术细节见下文[小应用与 Agent](#小应用与-agent)。
 
 ## 界面预览
 
