@@ -32,26 +32,6 @@
 
 下载示例使用可直接访问的 MP4 文件，可在应用内预览、分享，或通过「文件」App 查看。此处演示的是直链视频下载。
 
-### iPad
-
-以下为 iPad Pro 11 英寸（M5）模拟器实拍。iPad 上横竖屏都能用，也支持分屏和台前调度；界面按窗口宽度排版，窗口缩窄后自动回到手机布局。
-
-**横屏首页与网站收藏**：收藏页横屏一排 10 个（10 × 3），竖屏一排 6 个（6 × 5），转屏只重新排列，不会把收藏挤到别的屏。
-
-| 横屏首页 | 横屏网站收藏 |
-| --- | --- |
-| <img src="docs/screenshots/ipad-home-landscape.png" alt="iPad 横屏的 Aether 星球首页" width="400"> | <img src="docs/screenshots/ipad-favorites-landscape.png" alt="iPad 横屏收藏页，一排 10 个网站图标" width="400"> |
-
-**横屏浏览与搜索**：工具栏展开后贴在竖线一侧，不挡正文；点地址栏时，收藏按屏幕宽度排列，地址输入框居中。
-
-| 横屏浏览网页 | 横屏搜索 |
-| --- | --- |
-| <img src="docs/screenshots/ipad-browsing-landscape.png" alt="iPad 横屏浏览维基百科，快捷操作栏贴在右侧" width="400"> | <img src="docs/screenshots/ipad-search-landscape.png" alt="iPad 横屏地址栏输入页，收藏一排 10 个" width="400"> |
-
-**竖屏网站收藏**：
-
-<img src="docs/screenshots/ipad-favorites-portrait.png" alt="iPad 竖屏收藏页，一排 6 个网站图标" width="300">
-
 ### 网页翻译
 
 以下为 iPad Pro 11 英寸真机实拍。Safari 自带的翻译经常漏掉点餐页这类动态网页；Aether 的翻译只要文字显示在屏幕上就翻：后插入的内容、原本隐藏后来展开的内容、Shadow DOM、iframe、输入框提示文字都包括在内，图片、canvas 和背景图里的字会先在本机识别，再把译文盖在原来的位置。
